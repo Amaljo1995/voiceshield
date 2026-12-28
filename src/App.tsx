@@ -1,0 +1,618 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { decodeAudioBlob, fetchSample, playPcm } from "./audio/decode";
+import {
+  CLONE_LATENCY_MS,
+  HUMAN_LATENCY_MS,
+  LATENCY_PASS_MS,
+  randomPrompt,
+  type LivenessPrompt,
+} from "./challenge";
+import { analyzePcm } from "./dsp/analyze";
+import { hashAudioBuffer } from "./dsp/hash";
+import { synthesizeChallengeResponse } from "./dsp/synthesize";
+import type { AnalysisResult, GateVerdict } from "./dsp/types";
+import { buildIncident, downloadPacket, type ForensicIncident } from "./forensics";
+import { copy, type Lang } from "./i18n";
+import "./index.css";
+
+type Tab = "console" | "challenge" | "forensics" | "arch";
+
+interface SessionClip {
+  samples: Float32Array;
+  sampleRate: number;
+  source: string;
+}
+
+const SCENARIOS = [
+  { id: "genuine-human", file: "/samples/genuine-human.wav", tone: "ok" },
+  { id: "vocoder-clone", file: "/samples/vocoder-clone.wav", tone: "bad" },
+  { id: "speakerphone-replay", file: "/samples/speakerphone-replay.wav", tone: "warn" },
+  { id: "noisy-telephony", file: "/samples/noisy-telephony.wav", tone: "ok" },
+] as const;
+
+export default function App() {
+  const [lang, setLang] = useState<Lang>("en");
+  const [tab, setTab] = useState<Tab>("console");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [clip, setClip] = useState<SessionClip | null>(null);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [hash, setHash] = useState<string>("");
+  const [log, setLog] = useState<ForensicIncident[]>([]);
+  const [prompt, setPrompt] = useState<LivenessPrompt | null>(null);
+  const [challengeStarted, setChallengeStarted] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [challengeOutcome, setChallengeOutcome] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const t = copy[lang];
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [lang]);
+
+  useEffect(() => {
+    if (challengeStarted == null) return;
+    const id = window.setInterval(() => setElapsed(Date.now() - challengeStarted), 50);
+    return () => window.clearInterval(id);
+  }, [challengeStarted]);
+
+  async function runAnalysis(next: SessionClip) {
+    setBusy(true);
+    setError(null);
+    setChallengeOutcome(null);
+    try {
+      const analysis = analyzePcm(next.samples, next.sampleRate);
+      const digest = await hashAudioBuffer(next.samples, next.sampleRate);
+      setClip(next);
+      setResult(analysis);
+      setHash(digest);
+      const incident = buildIncident({ source: next.source, audioSha256: digest, result: analysis });
+      setLog((prev) => [incident, ...prev]);
+      if (analysis.gate === "STEP-UP CHALLENGE") {
+        setTab("challenge");
+        issueChallenge();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.decodeFail);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadScenario(file: string, source: string) {
+    setBusy(true);
+    try {
+      const decoded = await fetchSample(file);
+      await runAnalysis({ samples: decoded.samples, sampleRate: decoded.sampleRate, source });
+    } catch {
+      setError(t.decodeFail);
+      setBusy(false);
+    }
+  }
+
+  async function onFiles(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    try {
+      const decoded = await decodeAudioBlob(file);
+      await runAnalysis({ samples: decoded.samples, sampleRate: decoded.sampleRate, source: file.name });
+    } catch {
+      setError(t.decodeFail);
+    }
+  }
+
+  async function toggleRecord(kind: "clip" | "challenge") {
+    if (recording) {
+      recorderRef.current?.stop();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size) chunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        setRecording(false);
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        try {
+          const decoded = await decodeAudioBlob(blob);
+          if (kind === "clip") {
+            await runAnalysis({
+              samples: decoded.samples,
+              sampleRate: decoded.sampleRate,
+              source: "live-microphone",
+            });
+          } else {
+            await finishChallenge(decoded.samples, decoded.sampleRate, Date.now() - (challengeStarted ?? Date.now()));
+          }
+        } catch {
+          setError(t.decodeFail);
+        }
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+      if (kind === "challenge" && challengeStarted == null) setChallengeStarted(Date.now());
+    } catch {
+      setError(t.micDenied);
+    }
+  }
+
+  function issueChallenge() {
+    setPrompt(randomPrompt(lang));
+    setChallengeStarted(Date.now());
+    setElapsed(0);
+    setChallengeOutcome(null);
+  }
+
+  async function simulateChallenge(kind: "human" | "clone") {
+    const latency = kind === "human" ? HUMAN_LATENCY_MS : CLONE_LATENCY_MS;
+    setChallengeStarted(Date.now() - latency);
+    setElapsed(latency);
+    const generated = synthesizeChallengeResponse(kind);
+    await finishChallenge(generated.samples, generated.sampleRate, latency, kind);
+  }
+
+  async function finishChallenge(
+    samples: Float32Array,
+    sampleRate: number,
+    latencyMs: number,
+    simulated?: "human" | "clone",
+  ) {
+    setBusy(true);
+    try {
+      const analysis = analyzePcm(samples, sampleRate);
+      const digest = await hashAudioBuffer(samples, sampleRate);
+      const passed = latencyMs <= LATENCY_PASS_MS && analysis.riskScore < 50;
+      const gateVerdict: GateVerdict = passed ? "ALLOW" : "BLOCK & ESCALATE";
+      setChallengeOutcome(passed ? t.passed : t.failed);
+      setClip({ samples, sampleRate, source: simulated ? `challenge-${simulated}` : "challenge-microphone" });
+      setResult(analysis);
+      setHash(digest);
+      const incident = buildIncident({
+        source: simulated ? `challenge-${simulated}` : "challenge-microphone",
+        audioSha256: digest,
+        result: analysis,
+        gate: gateVerdict,
+        challenge: {
+          promptId: prompt?.id ?? "manual",
+          prompt: prompt?.text ?? "",
+          latencyMs: Math.round(latencyMs),
+          responseRisk: analysis.riskScore,
+          passed,
+        },
+      });
+      setLog((prev) => [incident, ...prev]);
+      setChallengeStarted(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const signalTitles = useMemo(
+    () => ({
+      "hf-vocoder": t.hfTitle,
+      "pitch-jitter": t.pitchTitle,
+      "silence-gating": t.silenceTitle,
+      "temporal-coherence": t.temporalTitle,
+    }),
+    [t],
+  );
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <div className="mark" aria-hidden="true" />
+          <div>
+            <div className="brand-name">{t.product}</div>
+            <div className="brand-sub">{t.tagline}</div>
+          </div>
+        </div>
+        <div className="top-meta">
+          <span className="pill live">{t.live}</span>
+          <span className="pill">{t.challenge}</span>
+          <button className="lang" onClick={() => setLang(lang === "en" ? "ar" : "en")}>
+            {t.langToggle}
+          </button>
+        </div>
+      </header>
+
+      <nav className="tabs">
+        {(
+          [
+            ["console", t.tabConsole],
+            ["challenge", t.tabChallenge],
+            ["forensics", t.tabForensics],
+            ["arch", t.tabArch],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} className={tab === id ? "tab active" : "tab"} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {error && <div className="banner error">{error}</div>}
+      {busy && <div className="banner">{t.analyzing}</div>}
+
+      {tab === "console" && (
+        <main className="grid">
+          <section className="panel">
+            <h2>{t.scenarios}</h2>
+            <div className="scenario-grid">
+              {SCENARIOS.map((s) => (
+                <button
+                  key={s.id}
+                  className={`scenario ${s.tone}`}
+                  onClick={() =>
+                    loadScenario(
+                      s.file,
+                      s.id === "genuine-human"
+                        ? t.genuine
+                        : s.id === "vocoder-clone"
+                          ? t.vocoder
+                          : s.id === "speakerphone-replay"
+                            ? t.replay
+                            : t.telephony,
+                    )
+                  }
+                >
+                  <strong>
+                    {s.id === "genuine-human"
+                      ? t.genuine
+                      : s.id === "vocoder-clone"
+                        ? t.vocoder
+                        : s.id === "speakerphone-replay"
+                          ? t.replay
+                          : t.telephony}
+                  </strong>
+                  <span>
+                    {s.id === "genuine-human"
+                      ? t.genuineHint
+                      : s.id === "vocoder-clone"
+                        ? t.vocoderHint
+                        : s.id === "speakerphone-replay"
+                          ? t.replayHint
+                          : t.telephonyHint}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div
+              className="drop"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                void onFiles(e.dataTransfer.files);
+              }}
+              onClick={() => fileRef.current?.click()}
+            >
+              {t.upload}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="audio/wav,audio/mpeg,audio/ogg,audio/webm,audio/*"
+                hidden
+                onChange={(e) => void onFiles(e.target.files)}
+              />
+            </div>
+
+            <div className="row">
+              <button className="btn" onClick={() => void toggleRecord("clip")}>
+                {recording ? t.stop : t.record}
+              </button>
+              {clip && (
+                <button className="btn ghost" onClick={() => playPcm(clip.samples, clip.sampleRate)}>
+                  {t.play}
+                </button>
+              )}
+            </div>
+
+            <h3>{t.waveform}</h3>
+            <WaveformCanvas peaks={result?.waveformPeaks ?? null} />
+            <h3>{t.spectrogram}</h3>
+            <SpectrogramCanvas frames={result?.spectrogram ?? null} />
+            {!result && <p className="muted">{t.idle}</p>}
+          </section>
+
+          <aside className="panel side">
+            <RiskGauge score={result?.riskScore ?? 0} label={t.risk} />
+            {result && (
+              <>
+                <div className={`gate ${gateClass(result.gate)}`}>
+                  {gateLabel(result.gate, t)}
+                </div>
+                <p className="hint">{gateHint(result.gate, t)}</p>
+                <div className="meta-row">
+                  <span>
+                    {t.confidence}: {(result.confidence * 100).toFixed(0)}%
+                  </span>
+                  <span>
+                    {t.interval}: {result.confidenceInterval[0]}–{result.confidenceInterval[1]}
+                  </span>
+                </div>
+                <div className="meta-row">
+                  <span>
+                    {t.latency}: {result.analysisMs.toFixed(0)} {t.ms}
+                  </span>
+                  <span className="mono">{hash.slice(0, 16)}…</span>
+                </div>
+                {result.gate === "STEP-UP CHALLENGE" && (
+                  <button className="btn" onClick={() => setTab("challenge")}>
+                    {t.openChallenge}
+                  </button>
+                )}
+              </>
+            )}
+            <div className="signals">
+              {result?.signals.map((signal) => (
+                <article key={signal.id} className="signal">
+                  <div className="signal-head">
+                    <strong>{signalTitles[signal.id]}</strong>
+                    <span>{signal.score}</span>
+                  </div>
+                  <div className="bar">
+                    <i style={{ width: `${signal.score}%` }} />
+                  </div>
+                  <p>{signal.summary}</p>
+                  <dl>
+                    {Object.entries(signal.metrics)
+                      .slice(0, 6)
+                      .map(([k, v]) => (
+                        <div key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                </article>
+              ))}
+            </div>
+          </aside>
+        </main>
+      )}
+
+      {tab === "challenge" && (
+        <main className="panel wide">
+          <h2>{t.challengeTitle}</h2>
+          <p className="muted">{t.challengeLead}</p>
+          {!result && <p>{t.needStep}</p>}
+          <div className="row">
+            <button className="btn" onClick={issueChallenge}>
+              {t.issue}
+            </button>
+          </div>
+          {prompt && (
+            <div className="prompt-card">
+              <div className="muted">{t.promptLabel}</div>
+              <div className="prompt-text">{prompt.text}</div>
+              <div className="muted">{prompt.expectedHint}</div>
+            </div>
+          )}
+          <div className="timer">
+            {t.timer}: {challengeStarted != null ? `${elapsed} ${t.ms}` : "—"}
+            {challengeStarted != null && <span className="muted"> · {t.waiting}</span>}
+          </div>
+          <div className="row wrap">
+            <button className="btn" onClick={() => void toggleRecord("challenge")}>
+              {recording ? t.stop : t.liveRespond}
+            </button>
+            <button className="btn ghost" onClick={() => void simulateChallenge("human")}>
+              {t.simHuman}
+            </button>
+            <button className="btn danger" onClick={() => void simulateChallenge("clone")}>
+              {t.simClone}
+            </button>
+          </div>
+          {challengeOutcome && (
+            <div className={`banner ${challengeOutcome === t.passed ? "ok" : "error"}`}>{challengeOutcome}</div>
+          )}
+          {result && (
+            <div className="challenge-result">
+              <RiskGauge score={result.riskScore} label={t.risk} />
+              <WaveformCanvas peaks={result.waveformPeaks} />
+              <SpectrogramCanvas frames={result.spectrogram} />
+            </div>
+          )}
+        </main>
+      )}
+
+      {tab === "forensics" && (
+        <main className="panel wide">
+          <h2>{t.forensicTitle}</h2>
+          <p className="muted">{t.forensicLead}</p>
+          {log.length === 0 && <p>{t.emptyLog}</p>}
+          <div className="log">
+            {log.map((incident) => (
+              <article key={incident.incidentId} className="incident">
+                <div className="signal-head">
+                  <strong>{incident.incidentId}</strong>
+                  <span className={`gate ${gateClass(incident.gate)}`}>{gateLabel(incident.gate, t)}</span>
+                </div>
+                <div className="meta-row">
+                  <span>
+                    {t.source}: {incident.source}
+                  </span>
+                  <span>
+                    {t.risk}: {incident.riskScore}
+                  </span>
+                </div>
+                <div className="mono hash">
+                  {t.hash}: {incident.audioSha256}
+                </div>
+                <div className="muted">{incident.timestamp}</div>
+                <button className="btn ghost" onClick={() => downloadPacket(incident)}>
+                  {t.download}
+                </button>
+              </article>
+            ))}
+          </div>
+        </main>
+      )}
+
+      {tab === "arch" && (
+        <main className="panel wide">
+          <h2>{t.archTitle}</h2>
+          <p className="muted">{t.archLead}</p>
+          <div className="arch-grid">
+            {[
+              [t.arch1, t.arch1d],
+              [t.arch2, t.arch2d],
+              [t.arch3, t.arch3d],
+              [t.arch4, t.arch4d],
+            ].map(([title, body]) => (
+              <article key={title} className="arch-card">
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </article>
+            ))}
+          </div>
+          <h3>{t.uae}</h3>
+          <p>{t.uaeBody}</p>
+          <p className="muted">{t.retention}</p>
+        </main>
+      )}
+    </div>
+  );
+}
+
+function gateClass(gate: GateVerdict): string {
+  if (gate === "ALLOW") return "allow";
+  if (gate === "STEP-UP CHALLENGE") return "step";
+  return "block";
+}
+
+function gateLabel(gate: GateVerdict, t: (typeof copy)[Lang]): string {
+  if (gate === "ALLOW") return t.gateAllow;
+  if (gate === "STEP-UP CHALLENGE") return t.gateStep;
+  return t.gateBlock;
+}
+
+function gateHint(gate: GateVerdict, t: (typeof copy)[Lang]): string {
+  if (gate === "ALLOW") return t.allowHint;
+  if (gate === "STEP-UP CHALLENGE") return t.stepHint;
+  return t.blockHint;
+}
+
+function WaveformCanvas({ peaks }: { peaks: Float32Array | null }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = "#07110d";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#134e3a";
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+    if (!peaks) return;
+    ctx.fillStyle = "#34d399";
+    const bw = w / peaks.length;
+    for (let i = 0; i < peaks.length; i++) {
+      const amp = peaks[i] * (h * 0.46);
+      ctx.fillRect(i * bw, h / 2 - amp, Math.max(1, bw - 0.4), amp * 2);
+    }
+  }, [peaks]);
+  return <canvas ref={ref} className="viz" width={920} height={140} />;
+}
+
+function SpectrogramCanvas({ frames }: { frames: Float32Array[] | null }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = "#050b09";
+    ctx.fillRect(0, 0, w, h);
+    if (!frames?.length) return;
+    const cols = frames.length;
+    const rows = frames[0].length;
+    let peak = 1e-9;
+    for (const frame of frames) {
+      for (let i = 0; i < frame.length; i++) peak = Math.max(peak, frame[i]);
+    }
+    const img = ctx.createImageData(w, h);
+    for (let x = 0; x < w; x++) {
+      const frame = frames[Math.min(cols - 1, Math.floor((x / w) * cols))];
+      for (let y = 0; y < h; y++) {
+        const bin = Math.min(rows - 1, Math.floor(((h - 1 - y) / h) * rows));
+        const db = 20 * Math.log10(frame[bin] / peak + 1e-8);
+        const t = Math.max(0, Math.min(1, (db + 72) / 72));
+        const [r, g, b] = specColor(t);
+        const idx = (y * w + x) * 4;
+        img.data[idx] = r;
+        img.data[idx + 1] = g;
+        img.data[idx + 2] = b;
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [frames]);
+  return <canvas ref={ref} className="viz" width={920} height={180} />;
+}
+
+function specColor(t: number): [number, number, number] {
+  const stops: Array<[number, number, number, number]> = [
+    [0, 3, 10, 8],
+    [0.28, 6, 48, 36],
+    [0.55, 16, 120, 88],
+    [0.78, 52, 211, 153],
+    [1, 236, 253, 245],
+  ];
+  let i = 0;
+  while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+  const a = stops[i];
+  const b = stops[i + 1];
+  const u = (t - a[0]) / (b[0] - a[0] || 1);
+  return [
+    Math.round(a[1] + (b[1] - a[1]) * u),
+    Math.round(a[2] + (b[2] - a[2]) * u),
+    Math.round(a[3] + (b[3] - a[3]) * u),
+  ];
+}
+
+function RiskGauge({ score, label }: { score: number; label: string }) {
+  const color = score >= 70 ? "#f87171" : score >= 35 ? "#fbbf24" : "#34d399";
+  const start = Math.PI;
+  const end = 0;
+  const angle = start + (end - start) * (score / 100);
+  const nx = 100 + 58 * Math.cos(angle);
+  const ny = 108 - 58 * Math.sin(angle);
+  return (
+    <div className="gauge">
+      <svg viewBox="0 0 200 130">
+        <path d="M22 108 A78 78 0 0 1 178 108" fill="none" stroke="#16352b" strokeWidth="14" />
+        <path
+          d="M22 108 A78 78 0 0 1 178 108"
+          fill="none"
+          stroke={color}
+          strokeWidth="14"
+          strokeDasharray={`${(score / 100) * 245} 245`}
+        />
+        <line x1="100" y1="108" x2={nx} y2={ny} stroke="#ecfdf5" strokeWidth="3" />
+        <circle cx="100" cy="108" r="4" fill="#ecfdf5" />
+        <text x="100" y="92" textAnchor="middle" fill="#ecfdf5" fontSize="28" fontWeight="700">
+          {score}
+        </text>
+      </svg>
+      <div className="gauge-label">{label}</div>
+    </div>
+  );
+}
