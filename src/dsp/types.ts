@@ -11,6 +11,12 @@ export interface SpectrogramFrame {
   magnitudes: Float32Array;
 }
 
+export interface WindowScore {
+  start_sec: number;
+  end_sec: number;
+  spoof_probability: number;
+}
+
 export interface AnalysisResult {
   sampleRate: number;
   durationSec: number;
@@ -27,6 +33,12 @@ export interface AnalysisResult {
   pitchTrack: Float32Array;
   analysisMs: number;
   featureVector: Record<string, number>;
+  modelId?: string;
+  modelRuntime?: string;
+  spoofProbability?: number;
+  windows?: WindowScore[];
+  aggregation?: string;
+  dspRiskScore?: number;
 }
 
 export function gateForScore(score: number): GateVerdict {

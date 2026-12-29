@@ -1,0 +1,165 @@
+{
+  "purpose": "Model selection only. Same balanced sample: seed 20261229, 800 bonafide + 800 spoof per dataset. Not the official sliding-window operating-point benchmark.",
+  "label_map": {
+    "0": "bonafide",
+    "1": "spoof"
+  },
+  "protocols": {
+    "aasist": "16 kHz mono; official first 64600 samples, tile-repeat if shorter; spoof probability = softmax(logits)[0]",
+    "tamarillo": "16 kHz mono; first min(len, 64000) samples, pad to 16000 if shorter; zero-mean unit-variance; spoof probability = softmax(logits)[0]"
+  },
+  "candidates": {
+    "SpeechAntiSpoofingBenchmarks/AASIST-L": {
+      "ASVspoof2019_LA_eval": {
+        "model": "SpeechAntiSpoofingBenchmarks/AASIST-L",
+        "n": 1600,
+        "n_bonafide": 800,
+        "n_spoof": 800,
+        "auc": 0.999565625,
+        "eer": 0.0075,
+        "eer_threshold_spoof_prob": 0.039407230378564355,
+        "at_0_5": {
+          "threshold": 0.5,
+          "accuracy": 0.974375,
+          "precision": 0.9986859395532195,
+          "recall": 0.95,
+          "f1": 0.9737347853939782,
+          "tp": 760,
+          "fp": 1,
+          "tn": 799,
+          "fn": 40
+        },
+        "latency_s_per_audio_s_p50": 0.11543219549541137,
+        "latency_s_per_audio_s_p95": 0.3060466782785505,
+        "wall_s": 589.5325327630003,
+        "pool_n": 71237
+      },
+      "InTheWild": {
+        "model": "SpeechAntiSpoofingBenchmarks/AASIST-L",
+        "n": 1600,
+        "n_bonafide": 800,
+        "n_spoof": 800,
+        "auc": 0.5777765625,
+        "eer": 0.45375,
+        "eer_threshold_spoof_prob": 0.9441413798561801,
+        "at_0_5": {
+          "threshold": 0.5,
+          "accuracy": 0.584375,
+          "precision": 0.5574468085106383,
+          "recall": 0.81875,
+          "f1": 0.6632911392405064,
+          "tp": 655,
+          "fp": 520,
+          "tn": 280,
+          "fn": 145
+        },
+        "latency_s_per_audio_s_p50": 0.07934348697587243,
+        "latency_s_per_audio_s_p95": 0.2671082680219873,
+        "wall_s": 473.03432491199965,
+        "pool_n": 31779
+      }
+    },
+    "Tamarillo/voice-deepfake-guard-tiny-en": {
+      "ASVspoof2019_LA_eval": {
+        "model": "Tamarillo/voice-deepfake-guard-tiny-en",
+        "n": 1600,
+        "n_bonafide": 800,
+        "n_spoof": 800,
+        "auc": 0.8212359375,
+        "eer": 0.24,
+        "eer_threshold_spoof_prob": 0.18657877683009344,
+        "at_0_5": {
+          "threshold": 0.5,
+          "accuracy": 0.72125,
+          "precision": 0.919431279620853,
+          "recall": 0.485,
+          "f1": 0.635024549918167,
+          "tp": 388,
+          "fp": 34,
+          "tn": 766,
+          "fn": 412
+        },
+        "latency_s_per_audio_s_p50": 0.07993398909242708,
+        "latency_s_per_audio_s_p95": 0.19879215049108276,
+        "wall_s": 440.11560840699985,
+        "pool_n": 71237
+      },
+      "InTheWild": {
+        "model": "Tamarillo/voice-deepfake-guard-tiny-en",
+        "n": 1600,
+        "n_bonafide": 800,
+        "n_spoof": 800,
+        "auc": 0.864525,
+        "eer": 0.2025,
+        "eer_threshold_spoof_prob": 0.06577405087650202,
+        "at_0_5": {
+          "threshold": 0.5,
+          "accuracy": 0.678125,
+          "precision": 0.9830508474576272,
+          "recall": 0.3625,
+          "f1": 0.5296803652968036,
+          "tp": 290,
+          "fp": 5,
+          "tn": 795,
+          "fn": 510
+        },
+        "latency_s_per_audio_s_p50": 0.05351305576727934,
+        "latency_s_per_audio_s_p95": 0.15011155163742185,
+        "wall_s": 375.56484931399973,
+        "pool_n": 31779
+      }
+    },
+    "Tamarillo/voice-deepfake-guard-small-en": {
+      "ASVspoof2019_LA_eval": {
+        "model": "Tamarillo/voice-deepfake-guard-small-en-fp16",
+        "dataset": "ASVspoof2019_LA_eval",
+        "n": 1600,
+        "n_bonafide": 800,
+        "n_spoof": 800,
+        "auc": 0.8861375,
+        "eer": 0.17625,
+        "eer_threshold": 0.046868755927617585,
+        "at_0_5": {
+          "threshold": 0.5,
+          "accuracy": 0.819375,
+          "precision": 0.9848197343453511,
+          "recall": 0.64875,
+          "f1": 0.7822155237377544,
+          "tp": 519,
+          "fp": 8,
+          "tn": 792,
+          "fn": 281
+        },
+        "latency_s_per_audio_s_p50": 0.1346260733302953,
+        "latency_s_per_audio_s_p95": 0.29728802620757255,
+        "wall_s": 730.664169396,
+        "fp16_fp32_maxabs": 0.0026015391674605315
+      },
+      "InTheWild": {
+        "model": "Tamarillo/voice-deepfake-guard-small-en-fp16",
+        "dataset": "InTheWild",
+        "n": 1600,
+        "n_bonafide": 800,
+        "n_spoof": 800,
+        "auc": 0.980403125,
+        "eer": 0.0725,
+        "eer_threshold": 0.03522355489901475,
+        "at_0_5": {
+          "threshold": 0.5,
+          "accuracy": 0.900625,
+          "precision": 0.9848714069591528,
+          "recall": 0.81375,
+          "f1": 0.8911704312114989,
+          "tp": 651,
+          "fp": 10,
+          "tn": 790,
+          "fn": 149
+        },
+        "latency_s_per_audio_s_p50": 0.19356367151708587,
+        "latency_s_per_audio_s_p95": 0.492095679346479,
+        "wall_s": 1267.770468607,
+        "fp16_fp32_maxabs": 0.003698099093880969
+      }
+    }
+  }
+}

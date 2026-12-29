@@ -11,6 +11,7 @@ import { analyzePcm } from "./dsp/analyze";
 import { hashAudioBuffer } from "./dsp/hash";
 import { synthesizeChallengeResponse } from "./dsp/synthesize";
 import type { AnalysisResult, GateVerdict } from "./dsp/types";
+import { analyzeWithModel, type ModelVerdict } from "./model/analyze";
 import { buildIncident, downloadPacket, type ForensicIncident } from "./forensics";
 import { copy, type Lang } from "./i18n";
 import "./index.css";
@@ -65,7 +66,7 @@ export default function App() {
     setError(null);
     setChallengeOutcome(null);
     try {
-      const analysis = analyzePcm(next.samples, next.sampleRate);
+      const analysis = await scoreClip(next.samples, next.sampleRate);
       const digest = await hashAudioBuffer(next.samples, next.sampleRate);
       setClip(next);
       setResult(analysis);
@@ -73,7 +74,6 @@ export default function App() {
       const incident = buildIncident({ source: next.source, audioSha256: digest, result: analysis });
       setLog((prev) => [incident, ...prev]);
       if (analysis.gate === "STEP-UP CHALLENGE") {
-        setTab("challenge");
         issueChallenge();
       }
     } catch (err) {
@@ -168,7 +168,7 @@ export default function App() {
   ) {
     setBusy(true);
     try {
-      const analysis = analyzePcm(samples, sampleRate);
+      const analysis = await scoreClip(samples, sampleRate);
       const digest = await hashAudioBuffer(samples, sampleRate);
       const passed = latencyMs <= LATENCY_PASS_MS && analysis.riskScore < 50;
       const gateVerdict: GateVerdict = passed ? "ALLOW" : "BLOCK & ESCALATE";
@@ -325,20 +325,43 @@ export default function App() {
           </section>
 
           <aside className="panel side">
-            <RiskGauge score={result?.riskScore ?? 0} label={t.risk} />
+            <RiskGauge score={result?.riskScore ?? 0} gate={result?.gate} label={t.risk} />
             {result && (
               <>
                 <div className={`gate ${gateClass(result.gate)}`}>
                   {gateLabel(result.gate, t)}
                 </div>
                 <p className="hint">{gateHint(result.gate, t)}</p>
-                <div className="meta-row">
-                  <span>
-                    {t.confidence}: {(result.confidence * 100).toFixed(0)}%
-                  </span>
-                  <span>
-                    {t.interval}: {result.confidenceInterval[0]}–{result.confidenceInterval[1]}
-                  </span>
+                <div className="model-card">
+                  <div className="muted">{t.modelVerdict}</div>
+                  <strong>{result.modelId}</strong>
+                  <div className="meta-row">
+                    <span>
+                      {t.spoofProbability}: {((result.spoofProbability ?? 0) * 100).toFixed(1)}%
+                    </span>
+                    <span>{result.modelRuntime}</span>
+                  </div>
+                  <div className="meta-row">
+                    <span>
+                      {t.aggregation}: {result.aggregation}
+                    </span>
+                    <span>
+                      {t.windows}: {result.windows?.length ?? 0}
+                    </span>
+                  </div>
+                  <div className="timeline" aria-label={t.windowTimeline}>
+                    {(result.windows ?? []).map((window) => (
+                      <div key={`${window.start_sec}-${window.end_sec}`} className="timeline-row">
+                        <span>
+                          {window.start_sec.toFixed(1)}–{window.end_sec.toFixed(1)}s
+                        </span>
+                        <div className="bar">
+                          <i style={{ width: `${Math.round(window.spoof_probability * 100)}%` }} />
+                        </div>
+                        <span>{(window.spoof_probability * 100).toFixed(1)}%</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
                 <div className="meta-row">
                   <span>
@@ -354,6 +377,7 @@ export default function App() {
               </>
             )}
             <div className="signals">
+              {result && <p className="muted">{t.dspSecondary}</p>}
               {result?.signals.map((signal) => (
                 <article key={signal.id} className="signal">
                   <div className="signal-head">
@@ -418,7 +442,7 @@ export default function App() {
           )}
           {result && (
             <div className="challenge-result">
-              <RiskGauge score={result.riskScore} label={t.risk} />
+              <RiskGauge score={result.riskScore} gate={result.gate} label={t.risk} />
               <WaveformCanvas peaks={result.waveformPeaks} />
               <SpectrogramCanvas frames={result.spectrogram} />
             </div>
@@ -483,6 +507,29 @@ export default function App() {
       )}
     </div>
   );
+}
+
+async function scoreClip(samples: Float32Array, sampleRate: number): Promise<AnalysisResult> {
+  const dsp = analyzePcm(samples, sampleRate);
+  const model: ModelVerdict = await analyzeWithModel(samples, sampleRate);
+  return {
+    ...dsp,
+    riskScore: model.risk_score,
+    gate: model.gate,
+    analysisMs: model.latency_ms,
+    modelId: model.model_id,
+    modelRuntime: model.runtime,
+    spoofProbability: model.spoof_probability,
+    windows: model.windows,
+    aggregation: model.aggregation,
+    dspRiskScore: dsp.riskScore,
+    featureVector: {
+      ...dsp.featureVector,
+      spoofProbability: Number(model.spoof_probability.toFixed(6)),
+      modelRisk: model.risk_score,
+      dspRisk: dsp.riskScore,
+    },
+  };
 }
 
 function gateClass(gate: GateVerdict): string {
@@ -588,8 +635,8 @@ function specColor(t: number): [number, number, number] {
   ];
 }
 
-function RiskGauge({ score, label }: { score: number; label: string }) {
-  const color = score >= 70 ? "#f87171" : score >= 35 ? "#fbbf24" : "#34d399";
+function RiskGauge({ score, gate, label }: { score: number; gate?: GateVerdict; label: string }) {
+  const color = gate === "BLOCK & ESCALATE" ? "#f87171" : gate === "STEP-UP CHALLENGE" ? "#fbbf24" : "#34d399";
   const start = Math.PI;
   const end = 0;
   const angle = start + (end - start) * (score / 100);

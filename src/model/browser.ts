@@ -1,0 +1,94 @@
+import * as ort from "onnxruntime-web";
+import { MODEL_ASSET_URLS, MODEL_ID, MODEL_REVISION, TARGET_SAMPLE_RATE } from "./constants";
+import {
+  aggregateProbabilities,
+  gateForProbability,
+  normalizeWindow,
+  resampleLinear,
+  riskFromProbability,
+  slidingWindows,
+  softmaxSpoof,
+  windowBounds,
+  type WindowScore,
+} from "./pipeline";
+import { AGGREGATION, BLOCK_THRESHOLD, MAX_DURATION_SEC, STEP_UP_THRESHOLD } from "./constants";
+
+export interface ModelVerdict {
+  model_id: string;
+  model_revision: string;
+  runtime: string;
+  sample_rate: number;
+  source_sample_rate: number;
+  duration_sec: number;
+  spoof_probability: number;
+  risk_score: number;
+  gate: "ALLOW" | "STEP-UP CHALLENGE" | "BLOCK & ESCALATE";
+  aggregation: string;
+  step_up_threshold: number;
+  block_threshold: number;
+  windows: WindowScore[];
+  latency_ms: number;
+}
+
+let sessionPromise: Promise<ort.InferenceSession> | null = null;
+
+function configureWasm(): void {
+  ort.env.wasm.wasmPaths = "/ort/";
+  ort.env.wasm.numThreads = 1;
+}
+
+async function loadModelBytes(): Promise<ArrayBuffer> {
+  let lastError = "model file not found";
+  for (const url of MODEL_ASSET_URLS) {
+    const response = await fetch(url);
+    if (response.ok) return response.arrayBuffer();
+    lastError = `${url} -> ${response.status}`;
+  }
+  throw new Error(`Could not load anti-spoofing model (${lastError})`);
+}
+
+async function getSession(): Promise<ort.InferenceSession> {
+  if (!sessionPromise) {
+    configureWasm();
+    sessionPromise = loadModelBytes().then((bytes) =>
+      ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] }),
+    );
+  }
+  return sessionPromise;
+}
+
+export async function analyzeInBrowser(samples: Float32Array, sampleRate: number): Promise<ModelVerdict> {
+  const started = performance.now();
+  const session = await getSession();
+  const mono = resampleLinear(samples, sampleRate, TARGET_SAMPLE_RATE);
+  const duration = mono.length / TARGET_SAMPLE_RATE;
+  if (duration > MAX_DURATION_SEC) throw new Error(`clip longer than ${MAX_DURATION_SEC} seconds`);
+  const windows = slidingWindows(mono);
+  const scored: WindowScore[] = [];
+  const inputName = session.inputNames[0];
+  for (const { start, chunk } of windows) {
+    const features = normalizeWindow(chunk);
+    const tensor = new ort.Tensor("float32", features, [1, features.length]);
+    const output = await session.run({ [inputName]: tensor });
+    const logits = output[session.outputNames[0]].data as Float32Array;
+    const bounds = windowBounds(start, chunk.length, mono.length);
+    scored.push({ ...bounds, spoof_probability: softmaxSpoof(logits) });
+  }
+  const spoof = aggregateProbabilities(scored.map((window) => window.spoof_probability));
+  return {
+    model_id: MODEL_ID,
+    model_revision: MODEL_REVISION,
+    runtime: "onnxruntime-web",
+    sample_rate: TARGET_SAMPLE_RATE,
+    source_sample_rate: sampleRate,
+    duration_sec: Math.round(duration * 1000) / 1000,
+    spoof_probability: spoof,
+    risk_score: riskFromProbability(spoof),
+    gate: gateForProbability(spoof),
+    aggregation: AGGREGATION,
+    step_up_threshold: STEP_UP_THRESHOLD,
+    block_threshold: BLOCK_THRESHOLD,
+    windows: scored,
+    latency_ms: Math.round((performance.now() - started) * 100) / 100,
+  };
+}

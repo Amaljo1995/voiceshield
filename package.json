@@ -7,12 +7,15 @@
     "generate": "tsx scripts/generate-samples.ts",
     "verify": "tsx scripts/generate-samples.ts && tsx scripts/verify-dsp.ts",
     "dev": "vite",
-    "prebuild": "tsx scripts/generate-samples.ts",
+    "prebuild": "tsx scripts/generate-samples.ts && node scripts/copy-ort-wasm.mjs",
+    "predev": "node scripts/copy-ort-wasm.mjs",
     "build": "tsc -b && vite build",
+    "test:py": "python3 -m pytest -q",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

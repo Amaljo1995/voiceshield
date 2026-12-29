@@ -11,6 +11,13 @@ node_modules
 dist
 dist-ssr
 *.local
+models/*.onnx
+models/*.part
+public/ort/
+public/__cursor/assets/
+__pycache__/
+.pytest_cache/
+*.pyc
 
 # Editor directories and files
 .vscode/*

@@ -12,6 +12,10 @@ export interface ForensicIncident {
   confidenceInterval: [number, number];
   gate: GateVerdict;
   featureVector: Record<string, number>;
+  modelId?: string;
+  modelRuntime?: string;
+  spoofProbability?: number;
+  windows?: AnalysisResult["windows"];
   challenge?: {
     promptId: string;
     prompt: string;
@@ -45,6 +49,10 @@ export function buildIncident(args: {
     confidenceInterval: args.result.confidenceInterval,
     gate: args.gate ?? args.result.gate,
     featureVector: args.result.featureVector,
+    modelId: args.result.modelId,
+    modelRuntime: args.result.modelRuntime,
+    spoofProbability: args.result.spoofProbability,
+    windows: args.result.windows,
     challenge: args.challenge,
     retention: "PCM discarded after analysis; hash and feature vector retained in the session ledger.",
   };
