@@ -1,0 +1,13 @@
+{
+  "model": "voiceshield-dubai.fp16.onnx",
+  "sha256": "b12b5a94183158dbe4b96660b0912d46f8a18791965dbd63cfb37a7715b610b1",
+  "step_up": 0.83,
+  "block": 0.93,
+  "clips": [
+    {"file": "genuine-english.wav", "spoof_probability": 4.668100757680506e-05, "gate": "ALLOW", "expected": "bona fide"},
+    {"file": "genuine-arabic.wav", "spoof_probability": 0.09180509590354388, "gate": "ALLOW", "expected": "bona fide"},
+    {"file": "deepfake-english.wav", "spoof_probability": 0.004319874854360359, "gate": "ALLOW", "expected": "spoof", "miss": true},
+    {"file": "deepfake-arabic.wav", "spoof_probability": 0.9999947081193324, "gate": "BLOCK & ESCALATE", "expected": "spoof"},
+    {"file": "genuine-arabic-telephony.wav", "spoof_probability": 0.8836375863384681, "gate": "STEP-UP CHALLENGE", "expected": "bona fide, telephony"}
+  ]
+}

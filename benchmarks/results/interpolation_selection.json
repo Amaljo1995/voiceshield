@@ -1,0 +1,56 @@
+{
+  "alphas": [
+    {
+      "alpha": 0.0,
+      "mean_eer": 0.12930871212121214,
+      "group_eer": {
+        "ar:clean": 0.125,
+        "ar:tel": 0.21041666666666667,
+        "en:clean": 0.11363636363636363,
+        "en:tel": 0.06818181818181818
+      }
+    },
+    {
+      "alpha": 0.25,
+      "mean_eer": 0.09682765151515149,
+      "group_eer": {
+        "ar:clean": 0.08958333333333332,
+        "ar:tel": 0.175,
+        "en:clean": 0.06363636363636363,
+        "en:tel": 0.05909090909090909
+      }
+    },
+    {
+      "alpha": 0.5,
+      "mean_eer": 0.047964015151515146,
+      "group_eer": {
+        "ar:clean": 0.03958333333333333,
+        "ar:tel": 0.075,
+        "en:clean": 0.03636363636363636,
+        "en:tel": 0.04090909090909091
+      }
+    },
+    {
+      "alpha": 0.75,
+      "mean_eer": 0.02078598484848485,
+      "group_eer": {
+        "ar:clean": 0.0,
+        "ar:tel": 0.010416666666666668,
+        "en:clean": 0.03636363636363636,
+        "en:tel": 0.03636363636363636
+      }
+    },
+    {
+      "alpha": 1.0,
+      "mean_eer": 0.038636363636363635,
+      "group_eer": {
+        "ar:clean": 0.0,
+        "ar:tel": 0.0,
+        "en:clean": 0.07272727272727272,
+        "en:tel": 0.08181818181818182
+      }
+    }
+  ],
+  "selection_rule": "lowest mean calibration EER across language and channel groups",
+  "chosen_alpha": 0.75
+}

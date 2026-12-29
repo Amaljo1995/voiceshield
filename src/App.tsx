@@ -11,24 +11,27 @@ import { analyzePcm } from "./dsp/analyze";
 import { hashAudioBuffer } from "./dsp/hash";
 import { synthesizeChallengeResponse } from "./dsp/synthesize";
 import type { AnalysisResult, GateVerdict } from "./dsp/types";
-import { analyzeWithModel, type ModelVerdict } from "./model/analyze";
+import { analyzeWithModel, onModelLoadProgress, warmModel, type ModelVerdict } from "./model/analyze";
 import { buildIncident, downloadPacket, type ForensicIncident } from "./forensics";
 import { copy, type Lang } from "./i18n";
 import "./index.css";
 
-type Tab = "console" | "challenge" | "forensics" | "arch";
+type Tab = "console" | "challenge" | "forensics" | "arch" | "bench";
 
 interface SessionClip {
   samples: Float32Array;
   sampleRate: number;
   source: string;
+  originalBytes?: ArrayBuffer;
+  originalName?: string;
 }
 
 const SCENARIOS = [
-  { id: "genuine-human", file: "/samples/genuine-human.wav", tone: "ok" },
-  { id: "vocoder-clone", file: "/samples/vocoder-clone.wav", tone: "bad" },
-  { id: "speakerphone-replay", file: "/samples/speakerphone-replay.wav", tone: "warn" },
-  { id: "noisy-telephony", file: "/samples/noisy-telephony.wav", tone: "ok" },
+  { id: "genuine-english", file: "/samples/genuine-english.wav", tone: "ok", title: "genuine", hint: "genuineHint" },
+  { id: "genuine-arabic", file: "/samples/genuine-arabic.wav", tone: "ok", title: "vocoder", hint: "vocoderHint" },
+  { id: "deepfake-english", file: "/samples/deepfake-english.wav", tone: "warn", title: "replay", hint: "replayHint" },
+  { id: "deepfake-arabic", file: "/samples/deepfake-arabic.wav", tone: "bad", title: "telephony", hint: "telephonyHint" },
+  { id: "arabic-telephony", file: "/samples/genuine-arabic-telephony.wav", tone: "warn", title: "telephonyAr", hint: "telephonyArHint" },
 ] as const;
 
 export default function App() {
@@ -45,6 +48,12 @@ export default function App() {
   const [elapsed, setElapsed] = useState(0);
   const [challengeOutcome, setChallengeOutcome] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  const [modelLoad, setModelLoad] = useState<{ loaded: number; total: number; ready: boolean; runtime: string }>({
+    loaded: 0,
+    total: 0,
+    ready: false,
+    runtime: "",
+  });
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -54,6 +63,16 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   }, [lang]);
+
+  useEffect(() => {
+    onModelLoadProgress((loaded, total) => {
+      setModelLoad((prev) => ({ ...prev, loaded, total, ready: false }));
+    });
+    void warmModel()
+      .then((runtime) => setModelLoad((prev) => ({ ...prev, ready: true, runtime })))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : t.decodeFail));
+    return () => onModelLoadProgress(null);
+  }, []);
 
   useEffect(() => {
     if (challengeStarted == null) return;
@@ -66,7 +85,9 @@ export default function App() {
     setError(null);
     setChallengeOutcome(null);
     try {
-      const analysis = await scoreClip(next.samples, next.sampleRate);
+      const analysis = await scoreClip(next.samples, next.sampleRate, next.originalBytes && next.originalName
+        ? { bytes: next.originalBytes, name: next.originalName }
+        : undefined);
       const digest = await hashAudioBuffer(next.samples, next.sampleRate);
       setClip(next);
       setResult(analysis);
@@ -87,7 +108,13 @@ export default function App() {
     setBusy(true);
     try {
       const decoded = await fetchSample(file);
-      await runAnalysis({ samples: decoded.samples, sampleRate: decoded.sampleRate, source });
+      await runAnalysis({
+        samples: decoded.samples,
+        sampleRate: decoded.sampleRate,
+        source,
+        originalBytes: decoded.rawBytes,
+        originalName: file.split("/").pop() ?? "clip.wav",
+      });
     } catch {
       setError(t.decodeFail);
       setBusy(false);
@@ -99,7 +126,13 @@ export default function App() {
     if (!file) return;
     try {
       const decoded = await decodeAudioBlob(file);
-      await runAnalysis({ samples: decoded.samples, sampleRate: decoded.sampleRate, source: file.name });
+      await runAnalysis({
+        samples: decoded.samples,
+        sampleRate: decoded.sampleRate,
+        source: file.name,
+        originalBytes: decoded.rawBytes,
+        originalName: file.name,
+      });
     } catch {
       setError(t.decodeFail);
     }
@@ -232,6 +265,7 @@ export default function App() {
             ["challenge", t.tabChallenge],
             ["forensics", t.tabForensics],
             ["arch", t.tabArch],
+            ["bench", t.tabBench],
           ] as const
         ).map(([id, label]) => (
           <button key={id} className={tab === id ? "tab active" : "tab"} onClick={() => setTab(id)}>
@@ -241,6 +275,20 @@ export default function App() {
       </nav>
 
       {error && <div className="banner error">{error}</div>}
+      {!modelLoad.ready && (
+        <div className="banner load-banner">
+          <div>
+            {t.loadingModel}
+            {modelLoad.total > 0 ? ` ${Math.min(100, Math.round((modelLoad.loaded / modelLoad.total) * 100))}%` : ""}
+          </div>
+          <div className="load-track" aria-hidden="true">
+            <div
+              className="load-fill"
+              style={{ width: `${modelLoad.total > 0 ? Math.min(100, (modelLoad.loaded / modelLoad.total) * 100) : 8}%` }}
+            />
+          </div>
+        </div>
+      )}
       {busy && <div className="banner">{t.analyzing}</div>}
 
       {tab === "console" && (
@@ -252,37 +300,10 @@ export default function App() {
                 <button
                   key={s.id}
                   className={`scenario ${s.tone}`}
-                  onClick={() =>
-                    loadScenario(
-                      s.file,
-                      s.id === "genuine-human"
-                        ? t.genuine
-                        : s.id === "vocoder-clone"
-                          ? t.vocoder
-                          : s.id === "speakerphone-replay"
-                            ? t.replay
-                            : t.telephony,
-                    )
-                  }
+                  onClick={() => loadScenario(s.file, t[s.title])}
                 >
-                  <strong>
-                    {s.id === "genuine-human"
-                      ? t.genuine
-                      : s.id === "vocoder-clone"
-                        ? t.vocoder
-                        : s.id === "speakerphone-replay"
-                          ? t.replay
-                          : t.telephony}
-                  </strong>
-                  <span>
-                    {s.id === "genuine-human"
-                      ? t.genuineHint
-                      : s.id === "vocoder-clone"
-                        ? t.vocoderHint
-                        : s.id === "speakerphone-replay"
-                          ? t.replayHint
-                          : t.telephonyHint}
-                  </span>
+                  <strong>{t[s.title]}</strong>
+                  <span>{t[s.hint]}</span>
                 </button>
               ))}
             </div>
@@ -505,13 +526,87 @@ export default function App() {
           <p className="muted">{t.retention}</p>
         </main>
       )}
+
+      {tab === "bench" && (
+        <main className="panel wide">
+          <h2>{t.benchTitle}</h2>
+          <p className="muted">{t.benchLead}</p>
+          <BenchmarkPanel />
+        </main>
+      )}
     </div>
   );
 }
 
-async function scoreClip(samples: Float32Array, sampleRate: number): Promise<AnalysisResult> {
+function BenchmarkPanel() {
+  const [data, setData] = useState<null | {
+    model: string;
+    thresholds: { step_up: number; block: number };
+    rows: Array<Record<string, string | number>>;
+    notes: string[];
+  }>(null);
+  useEffect(() => {
+    void fetch("/benchmarks.json")
+      .then((response) => response.json())
+      .then(setData)
+      .catch(() => setData(null));
+  }, []);
+  if (!data) return <p>Benchmark file missing.</p>;
+  return (
+    <div>
+      <p>
+        {data.model}. Step-up {data.thresholds.step_up}, block {data.thresholds.block}.
+      </p>
+      <div className="bench-wrap">
+        <table className="bench">
+          <thead>
+            <tr>
+              <th>Condition</th>
+              <th>Model</th>
+              <th>N</th>
+              <th>EER</th>
+              <th>AUC</th>
+              <th>Acc step-up</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1 step-up</th>
+              <th>FPR step-up</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row) => (
+              <tr key={`${row.condition}-${row.model}`}>
+                <td>{row.condition}</td>
+                <td>{row.model}</td>
+                <td>{row.n}</td>
+                <td>{row.eer}</td>
+                <td>{row.auc}</td>
+                <td>{row.acc}</td>
+                <td>{row.precision}</td>
+                <td>{row.recall}</td>
+                <td>{row.f1}</td>
+                <td>{row.fpr}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        {data.notes.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+async function scoreClip(
+  samples: Float32Array,
+  sampleRate: number,
+  original?: { bytes: ArrayBuffer; name: string },
+): Promise<AnalysisResult> {
   const dsp = analyzePcm(samples, sampleRate);
-  const model: ModelVerdict = await analyzeWithModel(samples, sampleRate);
+  const model: ModelVerdict = await analyzeWithModel(samples, sampleRate, original);
   return {
     ...dsp,
     riskScore: model.risk_score,

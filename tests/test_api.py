@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 from server.app import app  # noqa: E402
 from voiceshield_infer.pipeline import default_model_path  # noqa: E402
 
-SAMPLE = ROOT / "public" / "samples" / "vocoder-clone.wav"
+SAMPLE = ROOT / "public" / "samples" / "deepfake-arabic.wav"
 
 
 @pytest.fixture(scope="module")
@@ -36,16 +36,16 @@ def test_health_reports_model(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["ok"] is True
-    assert body["model_id"] == "Tamarillo/voice-deepfake-guard-small-en"
+    assert body["model_id"] == "voiceshield-dubai-interp-a0.75"
 
 
 def test_analyze_real_wav(client: TestClient) -> None:
     assert SAMPLE.is_file()
     with SAMPLE.open("rb") as handle:
-        response = client.post("/api/v1/analyze", files={"file": ("vocoder-clone.wav", handle, "audio/wav")})
+        response = client.post("/api/v1/analyze", files={"file": ("deepfake-arabic.wav", handle, "audio/wav")})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["model_id"] == "Tamarillo/voice-deepfake-guard-small-en"
+    assert body["model_id"] == "voiceshield-dubai-interp-a0.75"
     assert 0.0 <= body["spoof_probability"] <= 1.0
     assert 0 <= body["risk_score"] <= 100
     assert body["gate"] in {"ALLOW", "STEP-UP CHALLENGE", "BLOCK & ESCALATE"}

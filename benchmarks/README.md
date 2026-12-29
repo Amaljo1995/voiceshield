@@ -1,5 +1,13 @@
 # VoiceShield benchmarks
 
+The current shipped-model comparison is in `benchmarks/MODEL_CARD.md` and `benchmarks/results/dubai_before.json`, `dubai_after.json`, and `dubai_interpolated.json`. Adapted gate metrics in the model card are recomputed from those raw scores at 0.83 and 0.93. The older English-only tables below remain the previous official run of the unadapted checkpoint, including its 0.35 / 0.70 gates. The built-in demo clips are now the licensed files listed in `public/samples/SOURCES.md`.
+
+AMR-NB encoding for training augmentation needs the local encoder:
+
+```bash
+gcc -O2 -o benchmarks/native/amrnb_roundtrip benchmarks/native/amrnb_roundtrip.c -lopencore-amrnb
+```
+
 These numbers were measured on this machine with the same sliding-window pipeline the app serves. They are not copied from a model card.
 
 ## Model

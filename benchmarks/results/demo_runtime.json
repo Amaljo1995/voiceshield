@@ -1,0 +1,28 @@
+{
+  "measured_on": "this VM, localhost",
+  "local_api": {
+    "url": "http://127.0.0.1:8080/api/v1/analyze",
+    "clip": "public/samples/genuine-arabic.wav",
+    "runtime": "onnxruntime-cpu",
+    "model_id": "voiceshield-dubai-interp-a0.75",
+    "wall_seconds": 1.960581897998054,
+    "reported_latency_ms": 1921.48,
+    "spoof_probability": 0.09180509590354388,
+    "gate": "ALLOW",
+    "note": "Model was already loaded in the running FastAPI process. This is one request, not a percentile."
+  },
+  "browser_static_host": {
+    "url": "http://127.0.0.1:8090",
+    "runtime": "onnxruntime-web",
+    "clip": "Genuine Arabic",
+    "cold_page_to_console_ms": 237,
+    "cold_click_to_verdict_ms": 15945,
+    "cold_page_to_verdict_ms": 16182,
+    "cold_gate": "ALLOW",
+    "cold_spoof_display": "9.2%",
+    "cached_reload_to_console_ms": 220,
+    "cached_click_to_verdict_ms": 9879,
+    "cached_reload_to_verdict_ms": 10099,
+    "note": "Cold measurement includes downloading and creating the 189422508-byte FP16 session from localhost. A published network download will be slower. Cached measurement reloads the same browser context after the Cache API store."
+  }
+}

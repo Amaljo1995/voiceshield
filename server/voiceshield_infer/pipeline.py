@@ -124,15 +124,15 @@ def decode_audio_bytes(payload: bytes) -> tuple[np.ndarray, int]:
 def default_model_path() -> Path:
     here = Path(__file__).resolve()
     candidates = [
-        here.parents[2] / "models" / "voice-deepfake-guard-small-en.fp16.onnx",
-        here.parents[2] / "public" / "__cursor" / "assets" / "models" / "voice-deepfake-guard-small-en.fp16.onnx",
-        Path("/tmp/voiceshield-models/tamarillo-small/model_fp16.onnx"),
+        here.parents[2] / "models" / "voiceshield-dubai.fp16.onnx",
+        here.parents[2] / "public" / "__cursor" / "assets" / "models" / "voiceshield-dubai.fp16.onnx",
+        Path("/tmp/voiceshield-models/dubai-interp/voiceshield-dubai.fp16.onnx"),
     ]
     for path in candidates:
         if path.is_file():
             return path
     raise FileNotFoundError(
-        "ONNX weights not found. Run: python3 scripts/fetch_model.py"
+        "ONNX weights not found. Run: python3 scripts/install_model.py"
     )
 
 
@@ -146,7 +146,12 @@ class WindowScore:
 class AntiSpoofEngine:
     def __init__(self, model_path: Path | None = None) -> None:
         self.model_path = Path(model_path) if model_path else default_model_path()
-        self.session = ort.InferenceSession(str(self.model_path), providers=["CPUExecutionProvider"])
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(
+            str(self.model_path), options, providers=["CPUExecutionProvider"]
+        )
         self.input_name = self.session.get_inputs()[0].name
 
     def score_window(self, window: np.ndarray) -> float:

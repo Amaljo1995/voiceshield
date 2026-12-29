@@ -1,4 +1,4 @@
-import { mixToMono } from "../dsp/wav";
+import { decodeWav, mixToMono } from "../dsp/wav";
 
 export interface DecodedAudio {
   samples: Float32Array;
@@ -8,6 +8,19 @@ export interface DecodedAudio {
 
 export async function decodeAudioBlob(blob: Blob): Promise<DecodedAudio> {
   const rawBytes = await blob.arrayBuffer();
+  const header = new Uint8Array(rawBytes.slice(0, 12));
+  const isWav =
+    header.length === 12 &&
+    String.fromCharCode(...header.slice(0, 4)) === "RIFF" &&
+    String.fromCharCode(...header.slice(8, 12)) === "WAVE";
+  if (isWav) {
+    try {
+      const decoded = decodeWav(rawBytes);
+      return { samples: decoded.samples, sampleRate: decoded.sampleRate, rawBytes };
+    } catch {
+      // Compressed or unsupported WAV falls through to the browser decoder.
+    }
+  }
   const ctx = new AudioContext();
   try {
     const decoded = await ctx.decodeAudioData(rawBytes.slice(0));

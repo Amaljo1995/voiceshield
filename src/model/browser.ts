@@ -31,18 +31,63 @@ export interface ModelVerdict {
 }
 
 let sessionPromise: Promise<ort.InferenceSession> | null = null;
+let progressListener: ((loaded: number, total: number) => void) | null = null;
+
+const MODEL_CACHE = "voiceshield-model-v1";
 
 function configureWasm(): void {
   ort.env.wasm.wasmPaths = "/ort/";
   ort.env.wasm.numThreads = 1;
 }
 
+export function onModelLoadProgress(listener: ((loaded: number, total: number) => void) | null): void {
+  progressListener = listener;
+}
+
+async function readWithProgress(response: Response): Promise<ArrayBuffer> {
+  const total = Number(response.headers.get("content-length") || 0);
+  if (!response.body) return response.arrayBuffer();
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    progressListener?.(loaded, total || loaded);
+  }
+  const bytes = new Uint8Array(loaded);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  progressListener?.(loaded, total || loaded);
+  return bytes.buffer;
+}
+
 async function loadModelBytes(): Promise<ArrayBuffer> {
   let lastError = "model file not found";
+  const cache = "caches" in globalThis ? await caches.open(MODEL_CACHE) : null;
   for (const url of MODEL_ASSET_URLS) {
+    if (cache) {
+      const cached = await cache.match(url);
+      if (cached) {
+        progressListener?.(1, 1);
+        return cached.arrayBuffer();
+      }
+    }
     const response = await fetch(url);
-    if (response.ok) return response.arrayBuffer();
-    lastError = `${url} -> ${response.status}`;
+    if (!response.ok) {
+      lastError = `${url} -> ${response.status}`;
+      continue;
+    }
+    const bytes = await readWithProgress(response);
+    if (cache) {
+      await cache.put(url, new Response(bytes.slice(0), { headers: { "content-type": "application/octet-stream" } }));
+    }
+    return bytes;
   }
   throw new Error(`Could not load anti-spoofing model (${lastError})`);
 }
@@ -55,6 +100,10 @@ async function getSession(): Promise<ort.InferenceSession> {
     );
   }
   return sessionPromise;
+}
+
+export async function preloadBrowserModel(): Promise<void> {
+  await getSession();
 }
 
 export async function analyzeInBrowser(samples: Float32Array, sampleRate: number): Promise<ModelVerdict> {

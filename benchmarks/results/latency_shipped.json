@@ -1,0 +1,11 @@
+{
+  "model": "voiceshield-dubai.fp16.onnx",
+  "runtime": "onnxruntime-cpu",
+  "intra_op_num_threads": 1,
+  "device": "CPU, no GPU on this VM",
+  "clips": "first 30 Arabic held-out test clips from benchmarks/manifests/dubai_sets.json",
+  "n": 30,
+  "warmup": "one clip scored and discarded",
+  "seconds_per_clip": {"p50": 0.8118469285036554, "p95": 2.149049301796549},
+  "seconds_per_audio_second": {"p50": 0.20829877078061163, "p95": 0.34497057929992103}
+}

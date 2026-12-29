@@ -22,7 +22,7 @@ body {
     var(--bg);
 }
 
-.shell { max-width: 1280px; margin: 0 auto; padding: 20px 20px 48px; }
+.shell { max-width: 1440px; margin: 0 auto; padding: 20px 20px 48px; }
 .topbar, .row, .meta-row, .signal-head, .top-meta { display: flex; align-items: center; gap: 12px; }
 .topbar { justify-content: space-between; margin-bottom: 16px; }
 .brand { display: flex; gap: 12px; align-items: center; }
@@ -99,6 +99,13 @@ h3 { margin-top: 16px; font-size: 14px; color: #b7d7c7; }
 .banner { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #10241c; }
 .banner.error { background: #3f1212; color: #fecaca; }
 .banner.ok { background: #064e3b; color: #a7f3d0; }
+.load-banner { display: grid; gap: 8px; }
+.load-track { height: 8px; border-radius: 999px; background: #07110d; overflow: hidden; }
+.load-fill { height: 100%; background: var(--emerald); transition: width 120ms linear; }
+.bench-wrap { overflow-x: auto; }
+.bench { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 12px; font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.bench th, .bench td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: start; white-space: nowrap; }
+
 .prompt-card {
   margin: 14px 0; padding: 16px; border-radius: 14px; border: 1px solid #2d6a52; background: #08110e;
 }

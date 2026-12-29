@@ -84,6 +84,16 @@ def test_normalize_window_zero_mean_unit_variance() -> None:
     assert abs(float(normed.std()) - 1.0) < 1e-3
 
 
+def test_shipped_gate_defaults() -> None:
+    from voiceshield_infer.constants import BLOCK_THRESHOLD, STEP_UP_THRESHOLD
+
+    assert STEP_UP_THRESHOLD == 0.83
+    assert BLOCK_THRESHOLD == 0.93
+    assert gate_for_probability(0.82) == "ALLOW"
+    assert gate_for_probability(0.83) == "STEP-UP CHALLENGE"
+    assert gate_for_probability(0.93) == "BLOCK & ESCALATE"
+
+
 def test_gate_thresholds() -> None:
     assert gate_for_probability(0.10, step_up=0.35, block=0.70) == "ALLOW"
     assert gate_for_probability(0.35, step_up=0.35, block=0.70) == "STEP-UP CHALLENGE"

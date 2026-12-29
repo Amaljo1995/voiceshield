@@ -59,7 +59,7 @@ async def analyze(file: UploadFile = File(...)) -> dict:
         raise HTTPException(status_code=400, detail=f"could not decode audio: {exc}") from exc
 
 
-@app.get("/models/voice-deepfake-guard-small-en.fp16.onnx")
+@app.get("/models/voiceshield-dubai.fp16.onnx")
 def model_file():
     return FileResponse(default_model_path(), media_type="application/octet-stream")
 
