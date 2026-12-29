@@ -103,8 +103,8 @@ h3 { margin-top: 16px; font-size: 14px; color: #b7d7c7; }
 .load-track { height: 8px; border-radius: 999px; background: #07110d; overflow: hidden; }
 .load-fill { height: 100%; background: var(--emerald); transition: width 120ms linear; }
 .bench-wrap { overflow-x: auto; }
-.bench { width: max-content; min-width: 100%; border-collapse: collapse; font-size: 12px; font-family: "IBM Plex Mono", ui-monospace, monospace; }
-.bench th, .bench td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: start; white-space: nowrap; }
+.bench { width: 100%; border-collapse: collapse; font-size: 11px; font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.bench th, .bench td { border-bottom: 1px solid var(--line); padding: 6px 6px; text-align: start; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
 
 .prompt-card {
   margin: 14px 0; padding: 16px; border-radius: 14px; border: 1px solid #2d6a52; background: #08110e;
@@ -118,6 +118,7 @@ h3 { margin-top: 16px; font-size: 14px; color: #b7d7c7; }
 .arch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
 .arch-card { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #08110e; }
 .challenge-result { margin-top: 16px; display: grid; gap: 10px; }
+.challenge-outcomes { display: grid; gap: 10px; margin-top: 12px; }
 .model-card {
   margin: 10px 0 8px; padding: 10px; border: 1px solid var(--line);
   border-radius: 12px; background: #08110e;

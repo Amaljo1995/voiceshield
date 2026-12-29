@@ -36,8 +36,11 @@ Telephony augmentation randomly applied G.711 mu-law, G.711 A-law, or AMR-NB at 
 | `facebook/mms-tts-ara` | Additional Arabic spoofs | CC BY-NC 4.0. Used for training and held-out spoof evaluation. Not placed in the public demo folder. |
 | ASVspoof 2019 LA train, mirror `Bisher/ASVspoof_2019_LA` | English train and calibration | Official LA train speakers are disjoint from the eval speakers used in the held-out test. The mirror card does not declare a licence. |
 | ASVspoof 2019 LA eval and In-the-Wild | Held-out English tests, same 1,000+1,000 clips as the previous benchmark | Not used for training. Not redistributed in the demo. |
-| LibriSpeech test-clean | One English demo clip | CC BY 4.0 |
-| Piper `en_US-ljspeech-medium` | One generated English demo clip | LJ Speech is public domain |
+| LibriSpeech test-clean | English demo clip and genuine challenge reply | CC BY 4.0 |
+| Piper `en_US-ljspeech-medium` | Known-miss English demo clip, kept in the repo | LJ Speech is public domain |
+| `facebook/mms-tts-eng` | One-click English demo clip and generated challenge reply | CC BY-NC 4.0 |
+| `microsoft/speecht5_tts` | English demo candidates, scored and not selected | MIT. Speaker vector from `Matthijs/cmu-arctic-xvectors`, index 7306, MIT. |
+| `MBZUAI/speecht5_tts_clartts_ar` | Third Arabic spoof source, unseen in training | CC BY-NC 4.0. Speaker vector from `herwoww/arabic_xvector_embeddings`, index 105, MIT. |
 
 Mozilla Common Voice was not used as a voice-clone reference. Spoofs were generated from text.
 
@@ -64,6 +67,17 @@ Regressions that remain after shipping the interpolated model:
 - English telephony EER rose from 0.048 to 0.052.
 - The fully adapted head, before interpolation, had In-the-Wild EER 0.134 and English telephony EER 0.143. Those scores are in `benchmarks/results/dubai_after.json`.
 
+Leave-one-generator-out uses the same 200 Arabic bona fide test clips. The held-out head is not the shipped file. Alpha was reselected on calibration clips that exclude the held-out family. Gates stayed 0.83 and 0.93.
+
+| Condition | Model | N | EER | AUC | Acc @ step-up | Precision | Recall | F1 | FPR |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arabic LOGO, Piper held out, clean | LOGO head, alpha 0.75 | 200/100 | 0.037500000000000006 | 0.9968 | 0.9633333333333334 | 0.9320388349514563 | 0.96 | 0.9458128078817734 | 0.035 |
+| Arabic LOGO, Piper held out, telephony | LOGO head, alpha 0.75 | 200/100 | 0.06 | 0.98515 | 0.9433333333333334 | 0.9191919191919192 | 0.91 | 0.9145728643216081 | 0.04 |
+| Arabic LOGO, MMS held out, clean | LOGO head, alpha 0.75 | 200/100 | 0.10250000000000001 | 0.95965 | 0.79 | 0.9302325581395349 | 0.4 | 0.5594405594405595 | 0.015 |
+| Arabic LOGO, MMS held out, telephony | LOGO head, alpha 0.75 | 200/100 | 0.2025 | 0.8928 | 0.7533333333333333 | 0.7708333333333334 | 0.37 | 0.5 | 0.055 |
+| Arabic SpeechT5 unseen, clean | shipped adapted | 200/40 | 0.0 | 1.0 | 0.9833333333333333 | 0.9090909090909091 | 1.0 | 0.9523809523809523 | 0.02 |
+| Arabic SpeechT5 unseen, telephony | shipped adapted | 200/40 | 0.0 | 1.0 | 0.9666666666666667 | 0.8333333333333334 | 1.0 | 0.9090909090909091 | 0.04 |
+
 FLEURS `ar_eg` test bona fide, n=80, is not an EER set. Original mean spoof probability 0.04015950880366524, allow rate at 0.35 = 0.9875. Adapted mean spoof probability 0.0193144848392103, allow rate at 0.83 = 1.0.
 
 ## Latency
@@ -82,9 +96,13 @@ Benchmarks above were scored with the FP32 export. FP16 differed by at most 0.00
 - No Gulf conversational telephone corpus was available under a licence that allowed this download. Arabic bona fide audio is read speech.
 - Common Voice train speakers in the downloaded shards: 23.
 - FLEURS speaker ids are unpublished.
-- Arabic spoofs are two TTS systems, not a bank of commercial voice clones.
-- The English generated demo clip was missed.
-- The built-in challenge reply is synthetic. After the Arabic telephony step-up, the fast simulated reply scored risk 88 and failed the liveness check.
+- Arabic spoofs used in training are two TTS systems, not a bank of commercial voice clones.
+- The shipped Arabic EERs 0.005 and 0.025 used Piper and MMS in both training and test.
+- Leave-one-generator-out, gates not retuned: Piper held out, clean EER 0.037500000000000006 and telephony EER 0.06. MMS held out, clean EER 0.10250000000000001 and telephony EER 0.2025. MMS held-out step-up recall is 0.4 clean and 0.37 telephony.
+- SpeechT5 ClArTTS, 40 clips, shipped model: clean EER 0.0 and telephony EER 0.0. SpeechT5 and the Piper voice both use ClArTTS recordings.
+- The Piper English demo clip was missed and remains in the repo.
+- The generated challenge reply scored 0.32978734142458355 and was allowed. The clone simulation fails because 950 ms exceeds 650 ms.
+- MMS-TTS English is CC BY-NC 4.0.
 - ASVspoof mirror licence is undeclared.
 - MMS-TTS Arabic is non-commercial.
 - The published Grok Build host serves the static app. Browser inference downloads the FP16 model. Local Docker/on-prem can run the FastAPI service.

@@ -1,0 +1,13 @@
+{
+  "measured_on": "this VM, static host http://127.0.0.1:8090, fresh browser context",
+  "path": "built-in sample, precomputed verdict",
+  "clip": "English deepfake",
+  "cold_page_to_console_ms": 265,
+  "cold_click_to_verdict_ms": 506,
+  "cold_page_to_verdict_ms": 2594,
+  "gate": "BLOCK & ESCALATE",
+  "label": "precomputed by the same model, hash b12b5a94…",
+  "upload_live_ms": 4329,
+  "upload_gate": "ALLOW",
+  "note": "Built-in verdicts do not wait for the 189422508-byte model download. Upload scoring waits for the live model. Localhost static hosting is faster than a published network download."
+}

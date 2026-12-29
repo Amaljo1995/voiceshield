@@ -1,0 +1,307 @@
+{
+  "protocol": {
+    "declared_before_scoring": true,
+    "shipped_model_sha256": "b12b5a94183158dbe4b96660b0912d46f8a18791965dbd63cfb37a7715b610b1",
+    "gates": {
+      "step_up": 0.83,
+      "block": 0.93
+    },
+    "english_demo_sources_in_order": [
+      "facebook/mms-tts-eng",
+      "microsoft/speecht5_tts"
+    ],
+    "english_demo_sentences_in_order": [
+      "Please confirm the transfer before I read the account number.",
+      "The north gate opens after the second bell.",
+      "I will arrive at the station before noon.",
+      "Send the documents to the office on Tuesday.",
+      "My appointment is at four thirty tomorrow.",
+      "The package was left beside the front door.",
+      "Call me when the meeting has finished.",
+      "We should review the contract before signing."
+    ],
+    "mms_seed": 20261229,
+    "speecht5_xvector_index": 7306,
+    "speecht5_xvector_dataset": "Matthijs/cmu-arctic-xvectors validation",
+    "duration_window_sec": [
+      3.0,
+      8.0
+    ],
+    "selection_rule": "Score every generated candidate. Keep candidates whose duration is between 3 and 8 seconds. Select the first candidate in source order, then sentence order, with spoof probability at least 0.93. If none reach 0.93, select the first with spoof probability at least 0.83. If none reach 0.83, do not replace the demo clip and report that no candidate was caught.",
+    "known_miss_kept": "public/samples/deepfake-english.wav",
+    "challenge_human_rule": "First LibriSpeech test-clean row in parquet order with duration from 2.0 to 4.0 seconds, excluding utterance 6930-75918-0000. If the shipped model risk is not below 50, continue in parquet order and report every candidate scored.",
+    "challenge_clone_rule": "Generate one reply with the same source and speaker setting as the selected English demo source, using the fixed sentence: Repeat amber falcon seven two, pause, then nine one. The clone simulation fails when latency is above 650 ms or risk is at least 50.",
+    "third_arabic_source": {
+      "model": "MBZUAI/speecht5_tts_clartts_ar",
+      "licence": "CC-BY-NC-4.0",
+      "xvector_index": 105,
+      "xvector_dataset": "herwoww/arabic_xvector_embeddings validation",
+      "sentences": "The first 40 Piper Arabic test sentences in manifest order, ar_test_piper_0000 through ar_test_piper_0039.",
+      "n": 40,
+      "note": "This generator is not used in training. The shipped gates are not retuned."
+    }
+  },
+  "model_sha256": "b12b5a94183158dbe4b96660b0912d46f8a18791965dbd63cfb37a7715b610b1",
+  "runtime": "onnxruntime-cpu shipped fp16",
+  "english_candidates_scored": 16,
+  "english_candidates_caught_at_block": 16,
+  "english_candidates_caught_at_step_up": 16,
+  "selected_demo_clip": "mms_eng_00.wav",
+  "selected_repo_file": "public/samples/deepfake-english-mms.wav",
+  "selection_note": "First candidate in declared source order, then sentence order, with duration 3 to 8 seconds and spoof probability at least 0.93.",
+  "english_candidates": [
+    {
+      "file": "mms_eng_00.wav",
+      "duration_sec": 3.728,
+      "spoof_probability": 0.9995987877312589,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.728,
+          "spoof_probability": 0.9995987877312589
+        }
+      ]
+    },
+    {
+      "file": "mms_eng_01.wav",
+      "duration_sec": 3.12,
+      "spoof_probability": 0.9932891684343109,
+      "risk_score": 99,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.12,
+          "spoof_probability": 0.9932891684343109
+        }
+      ]
+    },
+    {
+      "file": "mms_eng_02.wav",
+      "duration_sec": 2.768,
+      "spoof_probability": 0.9999999957256578,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.768,
+          "spoof_probability": 0.9999999957256578
+        }
+      ]
+    },
+    {
+      "file": "mms_eng_03.wav",
+      "duration_sec": 2.864,
+      "spoof_probability": 0.9999692723656983,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.864,
+          "spoof_probability": 0.9999692723656983
+        }
+      ]
+    },
+    {
+      "file": "mms_eng_04.wav",
+      "duration_sec": 2.992,
+      "spoof_probability": 0.999876687114416,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.992,
+          "spoof_probability": 0.999876687114416
+        }
+      ]
+    },
+    {
+      "file": "mms_eng_05.wav",
+      "duration_sec": 3.168,
+      "spoof_probability": 0.9999999280627546,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.168,
+          "spoof_probability": 0.9999999280627546
+        }
+      ]
+    },
+    {
+      "file": "mms_eng_06.wav",
+      "duration_sec": 2.288,
+      "spoof_probability": 0.999972238158765,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.288,
+          "spoof_probability": 0.999972238158765
+        }
+      ]
+    },
+    {
+      "file": "mms_eng_07.wav",
+      "duration_sec": 2.912,
+      "spoof_probability": 0.9998276540540858,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.912,
+          "spoof_probability": 0.9998276540540858
+        }
+      ]
+    },
+    {
+      "file": "speecht5_eng_00.wav",
+      "duration_sec": 3.456,
+      "spoof_probability": 0.9999999991227415,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.456,
+          "spoof_probability": 0.9999999991227415
+        }
+      ]
+    },
+    {
+      "file": "speecht5_eng_01.wav",
+      "duration_sec": 2.816,
+      "spoof_probability": 0.9999999999674767,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.816,
+          "spoof_probability": 0.9999999999674767
+        }
+      ]
+    },
+    {
+      "file": "speecht5_eng_02.wav",
+      "duration_sec": 2.368,
+      "spoof_probability": 0.999999999660766,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.368,
+          "spoof_probability": 0.999999999660766
+        }
+      ]
+    },
+    {
+      "file": "speecht5_eng_03.wav",
+      "duration_sec": 3.2,
+      "spoof_probability": 0.9999999995887299,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.2,
+          "spoof_probability": 0.9999999995887299
+        }
+      ]
+    },
+    {
+      "file": "speecht5_eng_04.wav",
+      "duration_sec": 2.624,
+      "spoof_probability": 0.9999999999515097,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.624,
+          "spoof_probability": 0.9999999999515097
+        }
+      ]
+    },
+    {
+      "file": "speecht5_eng_05.wav",
+      "duration_sec": 2.56,
+      "spoof_probability": 0.999999999890214,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.56,
+          "spoof_probability": 0.999999999890214
+        }
+      ]
+    },
+    {
+      "file": "speecht5_eng_06.wav",
+      "duration_sec": 2.272,
+      "spoof_probability": 0.9999999997417204,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.272,
+          "spoof_probability": 0.9999999997417204
+        }
+      ]
+    },
+    {
+      "file": "speecht5_eng_07.wav",
+      "duration_sec": 2.688,
+      "spoof_probability": 0.9999999998203482,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 2.688,
+          "spoof_probability": 0.9999999998203482
+        }
+      ]
+    }
+  ],
+  "challenge_human_candidates_extracted": 8,
+  "challenge_human_candidates_scored": 1,
+  "challenge_human_selected": {
+    "id": "6930-75918-0007",
+    "speaker_id": 6930,
+    "text": "YOU WILL BE FRANK WITH ME I ALWAYS AM",
+    "duration_sec": 3.315,
+    "path": "/tmp/voiceshield-adapt/challenge_human/6930-75918-0007.wav",
+    "parquet_index": 7,
+    "spoof_probability": 0.0003106965459306638,
+    "risk_score": 0,
+    "gate": "ALLOW"
+  },
+  "challenge_clone": {
+    "file": "challenge_clone_mms.wav",
+    "duration_sec": 3.52,
+    "spoof_probability": 0.32978734142458355,
+    "risk_score": 33,
+    "gate": "ALLOW",
+    "windows": [
+      {
+        "start_sec": 0.0,
+        "end_sec": 3.52,
+        "spoof_probability": 0.32978734142458355
+      }
+    ]
+  },
+  "challenge_clone_model_gate": "ALLOW",
+  "challenge_clone_simulation_fails_on": "latency 950 ms exceeds 650 ms"
+}

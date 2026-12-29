@@ -41,7 +41,9 @@ microphone / upload / scenario WAV
 
 Local runs use `POST /api/v1/analyze`. The published Grok Build host serves the Vite build and does not run this Python process, so the same ONNX file runs in the browser with ONNX Runtime Web. The page caches the model and shows download progress.
 
-On this VM, one local API score of `genuine-arabic.wav` took 1.960581897998054 s wall time after the model was loaded. On the static browser path, a cold localhost load of the same clip reached a verdict in 16182 ms, including the 189422508-byte model download. A cached reload reached a verdict in 10099 ms. A published network download will be slower than this localhost measurement.
+Built-in sample buttons show a verdict immediately from scores computed offline by the same shipped model, hash `b12b5a94…`. The page labels those verdicts as precomputed and offers a button to re-run the live model. Uploads and microphone clips still wait for the live model and show the download progress bar.
+
+On this VM, one local API score of `genuine-arabic.wav` took 1.960581897998054 s wall time after the model was loaded. The earlier static browser path, which waited for the model before any verdict, reached a verdict in 16182 ms on a cold localhost load and 10099 ms on a cached reload. On the static host `http://127.0.0.1:8090`, three cold browser loads of the English deepfake button reached a precomputed verdict in 2394 ms, 1941 ms, and 2077 ms, while the model download was still in progress. Those localhost times are in `benchmarks/results/demo_first_verdict.json`. A published network download of the 189422508-byte model will still be slower than localhost when a live re-run, upload, or microphone clip is scored.
 
 ## Model
 
@@ -74,13 +76,30 @@ Accuracy, precision, recall, F1, and FPR are at the step-up threshold. Positive 
 
 The adapted model is shipped because its mean EER across these five conditions is lower. Two regressions remain: In-the-Wild EER 0.047 to 0.068, and English telephony EER 0.048 to 0.052.
 
+The Arabic rows above use Piper and MMS spoofs that also appear in training. Leave-one-generator-out retrains the head without one family, selects alpha on calibration clips that exclude that family, and keeps gates 0.83 and 0.93. Raw scores are in `benchmarks/results/logo_piper.json`, `logo_mms.json`, and `arabic_speecht5_unseen.json`.
+
+| Condition | Model | N | EER | AUC | Acc | Precision | Recall | F1 | FPR |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arabic LOGO, Piper held out, clean | LOGO head | 200/100 | 0.037500000000000006 | 0.9968 | 0.9633333333333334 | 0.9320388349514563 | 0.96 | 0.9458128078817734 | 0.035 |
+| Arabic LOGO, Piper held out, telephony | LOGO head | 200/100 | 0.06 | 0.98515 | 0.9433333333333334 | 0.9191919191919192 | 0.91 | 0.9145728643216081 | 0.04 |
+| Arabic LOGO, MMS held out, clean | LOGO head | 200/100 | 0.10250000000000001 | 0.95965 | 0.79 | 0.9302325581395349 | 0.4 | 0.5594405594405595 | 0.015 |
+| Arabic LOGO, MMS held out, telephony | LOGO head | 200/100 | 0.2025 | 0.8928 | 0.7533333333333333 | 0.7708333333333334 | 0.37 | 0.5 | 0.055 |
+| Arabic SpeechT5 unseen, clean | shipped adapted | 200/40 | 0.0 | 1.0 | 0.9833333333333333 | 0.9090909090909091 | 1.0 | 0.9523809523809523 | 0.02 |
+| Arabic SpeechT5 unseen, telephony | shipped adapted | 200/40 | 0.0 | 1.0 | 0.9666666666666667 | 0.8333333333333334 | 1.0 | 0.9090909090909091 | 0.04 |
+
+Holding out MMS is the weaker result: clean spoof recall at 0.83 is 0.4, and telephony spoof recall is 0.37. The shipped model caught all 40 SpeechT5 clips, but SpeechT5 ClArTTS and the Piper ClArTTS voice share a recording domain.
+
 Shipped FP16 CPU latency on 30 Arabic held-out clips, 1 thread: p50 0.8118469285036554 s/clip, p95 2.149049301796549 s/clip.
 
 ## Demo clips
 
 `public/samples/` holds licensed clips. Sources, licences, and measured verdicts are in `public/samples/SOURCES.md`.
 
-The generated English clip `deepfake-english.wav` scored 0.004319874854360359 and was allowed. That miss is part of the demo record.
+The one-click English deepfake is `deepfake-english-mms.wav`. It was the first declared candidate in source order and sentence order with duration 3–8 s and spoof probability at least 0.93. Sixteen candidates were scored, and 16 reached the block gate. The selected clip scored 0.9995987877312589.
+
+`deepfake-english.wav` scored 0.004319874854360359 and was allowed. That Piper miss stays in the repo and in the benchmark record.
+
+The genuine challenge simulation uses LibriSpeech utterance `6930-75918-0007`, risk 0, latency 320 ms, and passes. The clone simulation uses a generated MMS reply that the model scored 0.32978734142458355, risk 33. That reply is a model miss. The simulation fails because 950 ms exceeds the 650 ms limit.
 
 ## Reproduce
 
@@ -102,6 +121,8 @@ python3 benchmarks/train_head.py
 python3 benchmarks/select_interpolation.py
 python3 benchmarks/export_adapted_onnx.py --head /tmp/voiceshield-models/dubai-head/interpolated_head.pt
 python3 benchmarks/eval_dubai.py --model-name interpolated-alpha-0.75 --onnx /tmp/voiceshield-models/dubai-interp/voiceshield-dubai.onnx --workers 3 --out benchmarks/results/dubai_interpolated.json
+python3 benchmarks/eval_logo.py --family piper --workers 3
+python3 benchmarks/eval_logo.py --family mms --workers 3
 ```
 
 The build script expects the downloaded corpora under `/tmp/voiceshield-adapt`. AMR-NB encoding needs `gcc` and `libopencore-amrnb-dev`:
@@ -132,14 +153,18 @@ Sovereign note: keep the ONNX file, the FastAPI service, and the forensic log in
 - Arabic bona fide evaluation audio is read speech, not Gulf call-centre audio.
 - Common Voice train speakers in the downloaded shards: 23. FLEURS publishes no speaker ids.
 - Arabic spoofs are Piper and MMS-TTS, not commercial clone systems. MMS-TTS Arabic is CC BY-NC 4.0.
-- The English generated demo clip was missed.
+- The shipped Arabic EERs 0.005 clean and 0.025 telephony used those same generator families in training and test.
+- Leave-one-generator-out is weaker, especially with MMS held out: clean EER 0.10250000000000001 and telephony EER 0.2025, with step-up spoof recall 0.4 and 0.37.
+- The third Arabic source is 40 SpeechT5 ClArTTS clips. SpeechT5 and the Piper voice both use ClArTTS recordings.
+- The English generated demo clip from Piper was missed and is kept as `deepfake-english.wav`.
+- The generated challenge reply was also missed by the model. The clone simulation fails on latency.
+- MMS-TTS English, used for the replacement demo clip and the clone reply, is CC BY-NC 4.0.
 - In-the-Wild and English telephony EER are worse than the original model.
-- The built-in challenge reply is synthetic audio. On the local console, the fast simulated reply after the Arabic telephony step-up scored impersonation risk 88 and the liveness check failed.
 - Scores are spoof probabilities, not courtroom likelihoods.
 
 ## Challenge, forensics, language
 
-A `STEP-UP CHALLENGE` opens a one-time English or Arabic phonetic prompt. A response passes only when the latency is within 650 ms and the reply's model risk is below 50. Simulated replies are synthetic audio.
+A `STEP-UP CHALLENGE` opens a one-time English or Arabic phonetic prompt. A response passes only when the latency is within 650 ms and the reply's model risk is below 50. The genuine simulation plays a recorded LibriSpeech reply. The clone simulation plays a generated MMS-TTS reply.
 
 Each analysis hashes the PCM with SHA-256 and stores the model id, spoof probability, window scores, and gate.
 

@@ -1,0 +1,205 @@
+{
+  "label": "precomputed by the same model, hash b12b5a94",
+  "model_id": "voiceshield-dubai-interp-a0.75",
+  "model_revision": "alpha-0.75-head-20261229",
+  "model_sha256": "b12b5a94183158dbe4b96660b0912d46f8a18791965dbd63cfb37a7715b610b1",
+  "model_file": "voiceshield-dubai.fp16.onnx",
+  "runtime": "precomputed by the same model, hash b12b5a94",
+  "note": "These verdicts were scored offline with the shipped FP16 ONNX file and the same sliding-window protocol. The browser can re-run the live model.",
+  "clips": {
+    "challenge-clone.wav": {
+      "model_id": "voiceshield-dubai-interp-a0.75",
+      "model_revision": "alpha-0.75-head-20261229",
+      "model_file": "voiceshield-dubai.fp16.onnx",
+      "runtime": "onnxruntime-cpu",
+      "sample_rate": 16000,
+      "source_sample_rate": 16000,
+      "duration_sec": 3.52,
+      "spoof_probability": 0.32978734142458355,
+      "risk_score": 33,
+      "gate": "ALLOW",
+      "aggregation": "max",
+      "step_up_threshold": 0.83,
+      "block_threshold": 0.93,
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.52,
+          "spoof_probability": 0.32978734142458355
+        }
+      ],
+      "latency_ms": 968.38
+    },
+    "challenge-human.wav": {
+      "model_id": "voiceshield-dubai-interp-a0.75",
+      "model_revision": "alpha-0.75-head-20261229",
+      "model_file": "voiceshield-dubai.fp16.onnx",
+      "runtime": "onnxruntime-cpu",
+      "sample_rate": 16000,
+      "source_sample_rate": 16000,
+      "duration_sec": 3.315,
+      "spoof_probability": 0.0003106965459306638,
+      "risk_score": 0,
+      "gate": "ALLOW",
+      "aggregation": "max",
+      "step_up_threshold": 0.83,
+      "block_threshold": 0.93,
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.315,
+          "spoof_probability": 0.0003106965459306638
+        }
+      ],
+      "latency_ms": 806.39
+    },
+    "deepfake-arabic.wav": {
+      "model_id": "voiceshield-dubai-interp-a0.75",
+      "model_revision": "alpha-0.75-head-20261229",
+      "model_file": "voiceshield-dubai.fp16.onnx",
+      "runtime": "onnxruntime-cpu",
+      "sample_rate": 16000,
+      "source_sample_rate": 16000,
+      "duration_sec": 3.599,
+      "spoof_probability": 0.9999947081193324,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "aggregation": "max",
+      "step_up_threshold": 0.83,
+      "block_threshold": 0.93,
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.599,
+          "spoof_probability": 0.9999947081193324
+        }
+      ],
+      "latency_ms": 863.86
+    },
+    "deepfake-english-mms.wav": {
+      "model_id": "voiceshield-dubai-interp-a0.75",
+      "model_revision": "alpha-0.75-head-20261229",
+      "model_file": "voiceshield-dubai.fp16.onnx",
+      "runtime": "onnxruntime-cpu",
+      "sample_rate": 16000,
+      "source_sample_rate": 16000,
+      "duration_sec": 3.728,
+      "spoof_probability": 0.9995987877312589,
+      "risk_score": 100,
+      "gate": "BLOCK & ESCALATE",
+      "aggregation": "max",
+      "step_up_threshold": 0.83,
+      "block_threshold": 0.93,
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.728,
+          "spoof_probability": 0.9995987877312589
+        }
+      ],
+      "latency_ms": 910.49
+    },
+    "deepfake-english.wav": {
+      "model_id": "voiceshield-dubai-interp-a0.75",
+      "model_revision": "alpha-0.75-head-20261229",
+      "model_file": "voiceshield-dubai.fp16.onnx",
+      "runtime": "onnxruntime-cpu",
+      "sample_rate": 16000,
+      "source_sample_rate": 16000,
+      "duration_sec": 3.228,
+      "spoof_probability": 0.004319874854360359,
+      "risk_score": 0,
+      "gate": "ALLOW",
+      "aggregation": "max",
+      "step_up_threshold": 0.83,
+      "block_threshold": 0.93,
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.228,
+          "spoof_probability": 0.004319874854360359
+        }
+      ],
+      "latency_ms": 793.84
+    },
+    "genuine-arabic-telephony.wav": {
+      "model_id": "voiceshield-dubai-interp-a0.75",
+      "model_revision": "alpha-0.75-head-20261229",
+      "model_file": "voiceshield-dubai.fp16.onnx",
+      "runtime": "onnxruntime-cpu",
+      "sample_rate": 16000,
+      "source_sample_rate": 16000,
+      "duration_sec": 5.88,
+      "spoof_probability": 0.8836375863384681,
+      "risk_score": 88,
+      "gate": "STEP-UP CHALLENGE",
+      "aggregation": "max",
+      "step_up_threshold": 0.83,
+      "block_threshold": 0.93,
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 4.0,
+          "spoof_probability": 0.10942777532373123
+        },
+        {
+          "start_sec": 1.88,
+          "end_sec": 5.88,
+          "spoof_probability": 0.8836375863384681
+        }
+      ],
+      "latency_ms": 2432.39
+    },
+    "genuine-arabic.wav": {
+      "model_id": "voiceshield-dubai-interp-a0.75",
+      "model_revision": "alpha-0.75-head-20261229",
+      "model_file": "voiceshield-dubai.fp16.onnx",
+      "runtime": "onnxruntime-cpu",
+      "sample_rate": 16000,
+      "source_sample_rate": 16000,
+      "duration_sec": 5.88,
+      "spoof_probability": 0.09180509590354388,
+      "risk_score": 9,
+      "gate": "ALLOW",
+      "aggregation": "max",
+      "step_up_threshold": 0.83,
+      "block_threshold": 0.93,
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 4.0,
+          "spoof_probability": 0.00029331830370027184
+        },
+        {
+          "start_sec": 1.88,
+          "end_sec": 5.88,
+          "spoof_probability": 0.09180509590354388
+        }
+      ],
+      "latency_ms": 1765.83
+    },
+    "genuine-english.wav": {
+      "model_id": "voiceshield-dubai-interp-a0.75",
+      "model_revision": "alpha-0.75-head-20261229",
+      "model_file": "voiceshield-dubai.fp16.onnx",
+      "runtime": "onnxruntime-cpu",
+      "sample_rate": 16000,
+      "source_sample_rate": 16000,
+      "duration_sec": 3.505,
+      "spoof_probability": 4.668100757680506e-05,
+      "risk_score": 0,
+      "gate": "ALLOW",
+      "aggregation": "max",
+      "step_up_threshold": 0.83,
+      "block_threshold": 0.93,
+      "windows": [
+        {
+          "start_sec": 0.0,
+          "end_sec": 3.505,
+          "spoof_probability": 4.668100757680506e-05
+        }
+      ],
+      "latency_ms": 851.22
+    }
+  }
+}

@@ -9,7 +9,6 @@ import {
 } from "./challenge";
 import { analyzePcm } from "./dsp/analyze";
 import { hashAudioBuffer } from "./dsp/hash";
-import { synthesizeChallengeResponse } from "./dsp/synthesize";
 import type { AnalysisResult, GateVerdict } from "./dsp/types";
 import { analyzeWithModel, onModelLoadProgress, warmModel, type ModelVerdict } from "./model/analyze";
 import { buildIncident, downloadPacket, type ForensicIncident } from "./forensics";
@@ -29,7 +28,7 @@ interface SessionClip {
 const SCENARIOS = [
   { id: "genuine-english", file: "/samples/genuine-english.wav", tone: "ok", title: "genuine", hint: "genuineHint" },
   { id: "genuine-arabic", file: "/samples/genuine-arabic.wav", tone: "ok", title: "vocoder", hint: "vocoderHint" },
-  { id: "deepfake-english", file: "/samples/deepfake-english.wav", tone: "warn", title: "replay", hint: "replayHint" },
+  { id: "deepfake-english", file: "/samples/deepfake-english-mms.wav", tone: "bad", title: "replay", hint: "replayHint" },
   { id: "deepfake-arabic", file: "/samples/deepfake-arabic.wav", tone: "bad", title: "telephony", hint: "telephonyHint" },
   { id: "arabic-telephony", file: "/samples/genuine-arabic-telephony.wav", tone: "warn", title: "telephonyAr", hint: "telephonyArHint" },
 ] as const;
@@ -47,6 +46,11 @@ export default function App() {
   const [challengeStarted, setChallengeStarted] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [challengeOutcome, setChallengeOutcome] = useState<string | null>(null);
+  const [challengeCards, setChallengeCards] = useState<
+    Partial<Record<"human" | "clone", { passed: boolean; risk: number; latencyMs: number; probability: number; runtime: string }>>
+  >({});
+  const [verdictMode, setVerdictMode] = useState<"precomputed" | "live" | null>(null);
+  const [precomputed, setPrecomputed] = useState<Record<string, ModelVerdict> | null>(null);
   const [recording, setRecording] = useState(false);
   const [modelLoad, setModelLoad] = useState<{ loaded: number; total: number; ready: boolean; runtime: string }>({
     loaded: 0,
@@ -65,6 +69,13 @@ export default function App() {
   }, [lang]);
 
   useEffect(() => {
+    void fetch("/demo-verdicts.json")
+      .then((response) => response.json())
+      .then((body: { clips?: Record<string, ModelVerdict> }) => setPrecomputed(body.clips ?? null))
+      .catch(() => setPrecomputed(null));
+  }, []);
+
+  useEffect(() => {
     onModelLoadProgress((loaded, total) => {
       setModelLoad((prev) => ({ ...prev, loaded, total, ready: false }));
     });
@@ -80,18 +91,21 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [challengeStarted]);
 
-  async function runAnalysis(next: SessionClip) {
+  async function runAnalysis(next: SessionClip, cached?: ModelVerdict) {
     setBusy(true);
     setError(null);
     setChallengeOutcome(null);
     try {
-      const analysis = await scoreClip(next.samples, next.sampleRate, next.originalBytes && next.originalName
-        ? { bytes: next.originalBytes, name: next.originalName }
-        : undefined);
+      const analysis = cached
+        ? mergeVerdict(next.samples, next.sampleRate, cached)
+        : await scoreClip(next.samples, next.sampleRate, next.originalBytes && next.originalName
+          ? { bytes: next.originalBytes, name: next.originalName }
+          : undefined);
       const digest = await hashAudioBuffer(next.samples, next.sampleRate);
       setClip(next);
       setResult(analysis);
       setHash(digest);
+      setVerdictMode(cached ? "precomputed" : "live");
       const incident = buildIncident({ source: next.source, audioSha256: digest, result: analysis });
       setLog((prev) => [incident, ...prev]);
       if (analysis.gate === "STEP-UP CHALLENGE") {
@@ -108,17 +122,39 @@ export default function App() {
     setBusy(true);
     try {
       const decoded = await fetchSample(file);
-      await runAnalysis({
-        samples: decoded.samples,
-        sampleRate: decoded.sampleRate,
-        source,
-        originalBytes: decoded.rawBytes,
-        originalName: file.split("/").pop() ?? "clip.wav",
-      });
+      const name = file.split("/").pop() ?? "clip.wav";
+      let cached = precomputed?.[name];
+      if (!cached) {
+        try {
+          const response = await fetch("/demo-verdicts.json");
+          const body = (await response.json()) as { clips?: Record<string, ModelVerdict> };
+          if (body.clips) {
+            setPrecomputed(body.clips);
+            cached = body.clips[name];
+          }
+        } catch {
+          cached = undefined;
+        }
+      }
+      await runAnalysis(
+        {
+          samples: decoded.samples,
+          sampleRate: decoded.sampleRate,
+          source,
+          originalBytes: decoded.rawBytes,
+          originalName: name,
+        },
+        cached ? { ...cached, runtime: t.precomputedLabel, latency_ms: 0 } : undefined,
+      );
     } catch {
       setError(t.decodeFail);
       setBusy(false);
     }
+  }
+
+  async function rerunLive() {
+    if (!clip) return;
+    await runAnalysis(clip);
   }
 
   async function onFiles(files: FileList | null) {
@@ -189,8 +225,29 @@ export default function App() {
     const latency = kind === "human" ? HUMAN_LATENCY_MS : CLONE_LATENCY_MS;
     setChallengeStarted(Date.now() - latency);
     setElapsed(latency);
-    const generated = synthesizeChallengeResponse(kind);
-    await finishChallenge(generated.samples, generated.sampleRate, latency, kind);
+    const file = kind === "human" ? "/samples/challenge-human.wav" : "/samples/challenge-clone.wav";
+    const decoded = await fetchSample(file);
+    const name = file.split("/").pop() ?? "clip.wav";
+    let cached = precomputed?.[name];
+    if (!cached) {
+      try {
+        const response = await fetch("/demo-verdicts.json");
+        const body = (await response.json()) as { clips?: Record<string, ModelVerdict> };
+        if (body.clips) {
+          setPrecomputed(body.clips);
+          cached = body.clips[name];
+        }
+      } catch {
+        cached = undefined;
+      }
+    }
+    await finishChallenge(
+      decoded.samples,
+      decoded.sampleRate,
+      latency,
+      kind,
+      cached ? { ...cached, runtime: t.precomputedLabel, latency_ms: 0 } : undefined,
+    );
   }
 
   async function finishChallenge(
@@ -198,14 +255,28 @@ export default function App() {
     sampleRate: number,
     latencyMs: number,
     simulated?: "human" | "clone",
+    cached?: ModelVerdict,
   ) {
     setBusy(true);
     try {
-      const analysis = await scoreClip(samples, sampleRate);
+      const analysis = cached ? mergeVerdict(samples, sampleRate, cached) : await scoreClip(samples, sampleRate);
       const digest = await hashAudioBuffer(samples, sampleRate);
       const passed = latencyMs <= LATENCY_PASS_MS && analysis.riskScore < 50;
       const gateVerdict: GateVerdict = passed ? "ALLOW" : "BLOCK & ESCALATE";
       setChallengeOutcome(passed ? t.passed : t.failed);
+      setVerdictMode(cached ? "precomputed" : "live");
+      if (simulated) {
+        setChallengeCards((prev) => ({
+          ...prev,
+          [simulated]: {
+            passed,
+            risk: analysis.riskScore,
+            latencyMs: Math.round(latencyMs),
+            probability: analysis.spoofProbability ?? 0,
+            runtime: analysis.modelRuntime ?? "",
+          },
+        }));
+      }
       setClip({ samples, sampleRate, source: simulated ? `challenge-${simulated}` : "challenge-microphone" });
       setResult(analysis);
       setHash(digest);
@@ -250,7 +321,7 @@ export default function App() {
           </div>
         </div>
         <div className="top-meta">
-          <span className="pill live">{t.live}</span>
+          <span className="pill live">{verdictMode === "precomputed" ? t.precomputedPill : t.live}</span>
           <span className="pill">{t.challenge}</span>
           <button className="lang" onClick={() => setLang(lang === "en" ? "ar" : "en")}>
             {t.langToggle}
@@ -336,6 +407,11 @@ export default function App() {
                   {t.play}
                 </button>
               )}
+              {clip && verdictMode === "precomputed" && (
+                <button className="btn" onClick={() => void rerunLive()}>
+                  {t.rerunLive}
+                </button>
+              )}
             </div>
 
             <h3>{t.waveform}</h3>
@@ -347,6 +423,9 @@ export default function App() {
 
           <aside className="panel side">
             <RiskGauge score={result?.riskScore ?? 0} gate={result?.gate} label={t.risk} />
+            {result && verdictMode === "precomputed" && (
+              <p className="banner">{t.precomputedLabel}</p>
+            )}
             {result && (
               <>
                 <div className={`gate ${gateClass(result.gate)}`}>
@@ -386,7 +465,7 @@ export default function App() {
                 </div>
                 <div className="meta-row">
                   <span>
-                    {t.latency}: {result.analysisMs.toFixed(0)} {t.ms}
+                    {t.latency}: {verdictMode === "precomputed" ? t.precomputedShort : `${result.analysisMs.toFixed(0)} ${t.ms}`}
                   </span>
                   <span className="mono">{hash.slice(0, 16)}…</span>
                 </div>
@@ -461,6 +540,30 @@ export default function App() {
           {challengeOutcome && (
             <div className={`banner ${challengeOutcome === t.passed ? "ok" : "error"}`}>{challengeOutcome}</div>
           )}
+          {clip && verdictMode === "precomputed" && tab === "challenge" && (
+            <button className="btn" onClick={() => void rerunLive()}>
+              {t.rerunLive}
+            </button>
+          )}
+          {verdictMode === "precomputed" && (challengeCards.human || challengeCards.clone) && (
+            <p className="banner">{t.precomputedLabel}</p>
+          )}
+          <div className="challenge-outcomes">
+            {(["human", "clone"] as const).map((kind) => {
+              const card = challengeCards[kind];
+              if (!card) return null;
+              return (
+                <article key={kind} className={`banner ${card.passed ? "ok" : "error"}`}>
+                  <strong>{kind === "human" ? t.simHuman : t.simClone}</strong>
+                  <div>{card.passed ? t.passed : t.failed}</div>
+                  <div>
+                    {t.risk}: {card.risk} · {t.spoofProbability}: {(card.probability * 100).toFixed(1)}% · {card.latencyMs} {t.ms}
+                  </div>
+                  <div className="muted">{kind === "human" ? t.humanClipNote : t.cloneClipNote}</div>
+                </article>
+              );
+            })}
+          </div>
           {result && (
             <div className="challenge-result">
               <RiskGauge score={result.riskScore} gate={result.gate} label={t.risk} />
@@ -598,6 +701,28 @@ function BenchmarkPanel() {
       </ul>
     </div>
   );
+}
+
+function mergeVerdict(samples: Float32Array, sampleRate: number, model: ModelVerdict): AnalysisResult {
+  const dsp = analyzePcm(samples, sampleRate);
+  return {
+    ...dsp,
+    riskScore: model.risk_score,
+    gate: model.gate,
+    analysisMs: model.latency_ms,
+    modelId: model.model_id,
+    modelRuntime: model.runtime,
+    spoofProbability: model.spoof_probability,
+    windows: model.windows,
+    aggregation: model.aggregation,
+    dspRiskScore: dsp.riskScore,
+    featureVector: {
+      ...dsp.featureVector,
+      spoofProbability: Number(model.spoof_probability.toFixed(6)),
+      modelRisk: model.risk_score,
+      dspRisk: dsp.riskScore,
+    },
+  };
 }
 
 async function scoreClip(

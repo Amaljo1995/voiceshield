@@ -1,0 +1,36 @@
+{
+  "declared_before_scoring": true,
+  "shipped_model_sha256": "b12b5a94183158dbe4b96660b0912d46f8a18791965dbd63cfb37a7715b610b1",
+  "gates": {"step_up": 0.83, "block": 0.93},
+  "english_demo_sources_in_order": [
+    "facebook/mms-tts-eng",
+    "microsoft/speecht5_tts"
+  ],
+  "english_demo_sentences_in_order": [
+    "Please confirm the transfer before I read the account number.",
+    "The north gate opens after the second bell.",
+    "I will arrive at the station before noon.",
+    "Send the documents to the office on Tuesday.",
+    "My appointment is at four thirty tomorrow.",
+    "The package was left beside the front door.",
+    "Call me when the meeting has finished.",
+    "We should review the contract before signing."
+  ],
+  "mms_seed": 20261229,
+  "speecht5_xvector_index": 7306,
+  "speecht5_xvector_dataset": "Matthijs/cmu-arctic-xvectors validation",
+  "duration_window_sec": [3.0, 8.0],
+  "selection_rule": "Score every generated candidate. Keep candidates whose duration is between 3 and 8 seconds. Select the first candidate in source order, then sentence order, with spoof probability at least 0.93. If none reach 0.93, select the first with spoof probability at least 0.83. If none reach 0.83, do not replace the demo clip and report that no candidate was caught.",
+  "known_miss_kept": "public/samples/deepfake-english.wav",
+  "challenge_human_rule": "First LibriSpeech test-clean row in parquet order with duration from 2.0 to 4.0 seconds, excluding utterance 6930-75918-0000. If the shipped model risk is not below 50, continue in parquet order and report every candidate scored.",
+  "challenge_clone_rule": "Generate one reply with the same source and speaker setting as the selected English demo source, using the fixed sentence: Repeat amber falcon seven two, pause, then nine one. The clone simulation fails when latency is above 650 ms or risk is at least 50.",
+  "third_arabic_source": {
+    "model": "MBZUAI/speecht5_tts_clartts_ar",
+    "licence": "CC-BY-NC-4.0",
+    "xvector_index": 105,
+    "xvector_dataset": "herwoww/arabic_xvector_embeddings validation",
+    "sentences": "The first 40 Piper Arabic test sentences in manifest order, ar_test_piper_0000 through ar_test_piper_0039.",
+    "n": 40,
+    "note": "This generator is not used in training. The shipped gates are not retuned."
+  }
+}

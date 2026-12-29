@@ -21,8 +21,11 @@ EXPECTED = {
     "genuine-english.wav": "ALLOW",
     "genuine-arabic.wav": "ALLOW",
     "deepfake-english.wav": "ALLOW",
+    "deepfake-english-mms.wav": "BLOCK & ESCALATE",
     "deepfake-arabic.wav": "BLOCK & ESCALATE",
     "genuine-arabic-telephony.wav": "STEP-UP CHALLENGE",
+    "challenge-human.wav": "ALLOW",
+    "challenge-clone.wav": "ALLOW",
 }
 
 

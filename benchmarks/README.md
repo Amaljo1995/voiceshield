@@ -1,6 +1,6 @@
 # VoiceShield benchmarks
 
-The current shipped-model comparison is in `benchmarks/MODEL_CARD.md` and `benchmarks/results/dubai_before.json`, `dubai_after.json`, and `dubai_interpolated.json`. Adapted gate metrics in the model card are recomputed from those raw scores at 0.83 and 0.93. The older English-only tables below remain the previous official run of the unadapted checkpoint, including its 0.35 / 0.70 gates. The built-in demo clips are now the licensed files listed in `public/samples/SOURCES.md`.
+The current shipped-model comparison is in `benchmarks/MODEL_CARD.md` and `benchmarks/results/dubai_before.json`, `dubai_after.json`, and `dubai_interpolated.json`. Leave-one-generator-out Arabic results are in `benchmarks/results/logo_piper.json` and `benchmarks/results/logo_mms.json`. The unseen SpeechT5 Arabic set is in `benchmarks/results/arabic_speecht5_unseen.json`. Demo candidate scores are in `benchmarks/results/demo_candidates.json`. Adapted gate metrics in the model card are recomputed from those raw scores at 0.83 and 0.93. The older English-only tables below remain the previous official run of the unadapted checkpoint, including its 0.35 / 0.70 gates. The built-in demo clips are now the licensed files listed in `public/samples/SOURCES.md`.
 
 AMR-NB encoding for training augmentation needs the local encoder:
 
