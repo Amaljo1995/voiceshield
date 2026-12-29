@@ -38,7 +38,7 @@ Telephony augmentation randomly applied G.711 mu-law, G.711 A-law, or AMR-NB at 
 | ASVspoof 2019 LA eval and In-the-Wild | Held-out English tests, same 1,000+1,000 clips as the previous benchmark | Not used for training. Not redistributed in the demo. |
 | LibriSpeech test-clean | English demo clip and genuine challenge reply | CC BY 4.0 |
 | Piper `en_US-ljspeech-medium` | Known-miss English demo clip, kept in the repo | LJ Speech is public domain |
-| `facebook/mms-tts-eng` | One-click English demo clip and generated challenge reply | CC BY-NC 4.0 |
+| `facebook/mms-tts-eng` | One-click English demo clip and generated challenge reply | CC BY-NC 4.0, non-commercial |
 | `microsoft/speecht5_tts` | English demo candidates, scored and not selected | MIT. Speaker vector from `Matthijs/cmu-arctic-xvectors`, index 7306, MIT. |
 | `MBZUAI/speecht5_tts_clartts_ar` | Third Arabic spoof source, unseen in training | CC BY-NC 4.0. Speaker vector from `herwoww/arabic_xvector_embeddings`, index 105, MIT. |
 
@@ -102,7 +102,7 @@ Benchmarks above were scored with the FP32 export. FP16 differed by at most 0.00
 - SpeechT5 ClArTTS, 40 clips, shipped model: clean EER 0.0 and telephony EER 0.0. SpeechT5 and the Piper voice both use ClArTTS recordings.
 - The Piper English demo clip was missed and remains in the repo.
 - The generated challenge reply scored 0.32978734142458355 and was allowed. The clone simulation fails because 950 ms exceeds 650 ms.
-- MMS-TTS English is CC BY-NC 4.0.
+- MMS-TTS English is CC BY-NC 4.0 and non-commercial. The redistributed demo clips `deepfake-english-mms.wav` and `challenge-clone.wav` inherit that restriction.
 - ASVspoof mirror licence is undeclared.
 - MMS-TTS Arabic is non-commercial.
 - The published Grok Build host serves the static app. Browser inference downloads the FP16 model. Local Docker/on-prem can run the FastAPI service.
